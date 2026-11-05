@@ -222,6 +222,23 @@ class ListenBrainzRepository @Inject constructor(
         )
     }
 
+    /**
+     * One page of the account's listens, newest first, strictly older than [maxTs] when given.
+     * Throws on any failure so a caller never mistakes an outage for an empty history; an
+     * unauthorized response also flags the token as invalid.
+     */
+    suspend fun fetchListens(maxTs: Long?, count: Int): List<ListenBrainzListen> {
+        val token = cachedToken ?: throw IllegalStateException("ListenBrainz not connected")
+        val userName = _accountState.value.userName?.takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException("ListenBrainz account has no user name")
+        val response = api.getListens(authHeader(token), userName, maxTs, count)
+        if (response.code() == 401) markAuthInvalid()
+        if (!response.isSuccessful) {
+            throw IllegalStateException("ListenBrainz listens request failed: HTTP ${response.code()}")
+        }
+        return response.body()?.payload?.listens.orEmpty()
+    }
+
     suspend fun submitListens(listens: List<ListenBrainzPendingListenEntity>): ListenBrainzSubmitResult {
         val token = cachedToken ?: return ListenBrainzSubmitResult.AuthFailed
         val submission = ListenBrainzSubmission(

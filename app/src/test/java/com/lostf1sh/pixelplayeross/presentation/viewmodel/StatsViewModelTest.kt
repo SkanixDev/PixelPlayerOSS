@@ -332,6 +332,8 @@ class StatsViewModelTest {
         playbackStatsRepository = playbackStatsRepository,
         musicRepository = musicRepository,
         artistImageRepository = artistImageRepository,
+        externalTrackStore = mockk(relaxed = true),
+        listenBrainzHistorySync = mockk(relaxed = true),
         dispatchers = dispatchers
     )
 
