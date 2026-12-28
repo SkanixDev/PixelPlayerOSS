@@ -54,6 +54,9 @@ plein écran, réglage « bibliothèque seulement ».
 
 **Où.** Service `spotify-sync` dans le compose du Pi, à côté de `listenbrainz-sync`.
 
+**Code.** `tools/spotify-sync/`. L'autorisation Spotify expire tous les 180 jours : il faut alors
+relancer `auth.mjs`.
+
 **Prérequis.** Compte Premium (confirmé). Une application créée sur le tableau de bord
 développeur Spotify, et une connexion OAuth faite une fois (PKCE, jeton de rafraîchissement
 conservé sur le Pi).
