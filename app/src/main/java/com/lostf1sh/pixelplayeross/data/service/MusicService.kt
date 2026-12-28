@@ -92,7 +92,11 @@ import com.lostf1sh.pixelplayeross.presentation.viewmodel.ColorSchemePair
 import com.lostf1sh.pixelplayeross.utils.ArtworkTransportSanitizer
 import com.lostf1sh.pixelplayeross.utils.MediaItemBuilder
 import com.lostf1sh.pixelplayeross.data.navidrome.NavidromeRepository
+import com.lostf1sh.pixelplayeross.data.navidrome.RADIO_REFILL_THRESHOLD
 import com.lostf1sh.pixelplayeross.data.navidrome.isExternalServerTrackId
+import com.lostf1sh.pixelplayeross.data.navidrome.isRadioTag
+import com.lostf1sh.pixelplayeross.data.navidrome.newRadioSongs
+import com.lostf1sh.pixelplayeross.data.navidrome.radioTrackKey
 import com.lostf1sh.pixelplayeross.data.worker.AdoptDownloadedTrackWorker
 import com.lostf1sh.pixelplayeross.di.AppScope
 import com.lostf1sh.pixelplayeross.presentation.viewmodel.ListeningStatsTracker
@@ -1028,6 +1032,43 @@ class MusicService : MediaSessionService() {
         super.onDestroy()
     }
 
+    private var radioRefillJob: Job? = null
+
+    /**
+     * Tops up a playing radio with songs similar to its last one, so it never runs out. This
+     * lives in the service to keep working while the app is closed.
+     */
+    private fun refillRadioIfNeeded() {
+        if (radioRefillJob?.isActive == true) return
+        val player = engine.masterPlayer
+        val current = player.currentMediaItem ?: return
+        val tag = MediaItemBuilder.playlistIdOf(current)?.takeIf(::isRadioTag) ?: return
+        if (player.mediaItemCount - player.currentMediaItemIndex - 1 > RADIO_REFILL_THRESHOLD) return
+
+        val queue = List(player.mediaItemCount) { player.getMediaItemAt(it) }
+        val seedId = queue.asReversed().firstNotNullOfOrNull(::getNavidromeId) ?: return
+        val queuedKeys = queue.mapTo(HashSet()) {
+            radioTrackKey(
+                it.mediaMetadata.title?.toString().orEmpty(),
+                it.mediaMetadata.artist?.toString().orEmpty()
+            )
+        }
+        radioRefillJob = serviceScope.launch {
+            val similar = navidromeRepository.similarSongs(seedId).getOrElse {
+                Timber.w(it, "Radio refill failed")
+                return@launch
+            }
+            // The user may have started something else while the server answered.
+            val master = engine.masterPlayer
+            if (master.currentMediaItem?.let(MediaItemBuilder::playlistIdOf) != tag) return@launch
+            master.addMediaItems(
+                newRadioSongs(similar, queuedKeys).map {
+                    MediaItemBuilder.withPlaylistId(MediaItemBuilder.build(it), tag)
+                }
+            )
+        }
+    }
+
     /** Playing an external track makes the server download it; follow up once it has. */
     private fun adoptIfExternalTrack(mediaItem: MediaItem?) {
         val songId = getNavidromeId(mediaItem)?.takeIf(::isExternalServerTrackId) ?: return
@@ -1237,6 +1278,7 @@ class MusicService : MediaSessionService() {
             mediaItem?.let(::grantArtworkUriPermissionsToConnectedControllers)
             syncLocalListeningStatsFromPlayer(mediaSession?.player ?: engine.masterPlayer, forceNewSession = true)
             adoptIfExternalTrack(mediaItem)
+            refillRadioIfNeeded()
             if (isNavidromeMediaItem(mediaItem)) {
                 reportNavidromePlayback("starting")
                 if (engine.masterPlayer.isPlaying) {

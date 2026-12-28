@@ -19,6 +19,7 @@ import com.lostf1sh.pixelplayeross.data.model.StorageFilter
 import com.lostf1sh.pixelplayeross.data.preferences.ThemePreferencesRepository
 import com.lostf1sh.pixelplayeross.data.preferences.UserPreferencesRepository
 import com.lostf1sh.pixelplayeross.data.repository.MusicRepository
+import com.lostf1sh.pixelplayeross.data.navidrome.RadioRequests
 import io.mockk.*
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -257,7 +258,9 @@ class PlayerViewModelTest {
             mockPlaylistSelectionStateHolder,
             sessionToken,
             mockMediaControllerFactory,
-            testDispatchers
+            testDispatchers,
+            mockk(relaxed = true),
+            RadioRequests()
         )
     }
 

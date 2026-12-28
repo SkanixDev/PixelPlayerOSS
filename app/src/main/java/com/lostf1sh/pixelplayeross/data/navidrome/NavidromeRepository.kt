@@ -741,6 +741,30 @@ class NavidromeRepository @Inject constructor(
         }
     }
 
+    /** Songs like the server song [navidromeId], ready to play. */
+    suspend fun similarSongs(navidromeId: String, count: Int = RADIO_BATCH_SIZE): Result<List<Song>> {
+        if (!isLoggedIn) return Result.failure(Exception("Not logged in"))
+
+        return withContext(Dispatchers.IO) {
+            api.getSimilarSongs(navidromeId, count).mapCatching { songs ->
+                playableSongs(NavidromeResponseParser.parseSongs(songs))
+            }
+        }
+    }
+
+    /**
+     * The server id to seed a radio with. A local song has none, so this looks it up on the
+     * server by title and artist.
+     */
+    suspend fun radioSeedId(song: Song): String? {
+        song.navidromeId?.let { return it }
+        val key = radioTrackKey(song.title, song.artist)
+        return searchServer("${song.artist} ${song.title}").getOrNull()
+            ?.songs
+            ?.firstOrNull { radioTrackKey(it.title, it.artist) == key }
+            ?.navidromeId
+    }
+
     fun remoteSong(songId: Long): Song? = remoteCatalog.song(songId)
 
     fun remoteAlbum(albumId: Long): Album? = remoteCatalog.album(albumId)?.item

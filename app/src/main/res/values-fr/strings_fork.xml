@@ -4,4 +4,7 @@
     <string name="setcat_server_first_search_subtitle">Afficher d\'abord les résultats de votre serveur Navidrome/Subsonic, puis les morceaux locaux absents du serveur.</string>
     <string name="playlist_server_add_queued_toast">Le morceau sera ajouté dès qu\'il sera prêt sur le serveur</string>
     <string name="playlist_server_required_toast">Ce morceau ne peut rejoindre qu\'une playlist de votre serveur</string>
+    <string name="action_start_radio">Lancer la radio</string>
+    <string name="radio_unavailable">Aucun titre similaire trouvé sur le serveur</string>
+    <string name="radio_queue_name">Radio · %1$s</string>
 </resources>

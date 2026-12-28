@@ -5,4 +5,7 @@
     <string name="setcat_server_first_search_subtitle">Show results from your Navidrome/Subsonic server first, then local songs that are not on it.</string>
     <string name="playlist_server_add_queued_toast">It will be added once it is ready on the server</string>
     <string name="playlist_server_required_toast">This track can only join a playlist from your server</string>
+    <string name="action_start_radio">Start radio</string>
+    <string name="radio_unavailable">No similar songs found on the server</string>
+    <string name="radio_queue_name">Radio · %1$s</string>
 </resources>

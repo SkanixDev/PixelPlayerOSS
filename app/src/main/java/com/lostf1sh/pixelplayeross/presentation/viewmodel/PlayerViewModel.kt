@@ -93,6 +93,12 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import com.lostf1sh.pixelplayeross.data.navidrome.NavidromeRepository
+import com.lostf1sh.pixelplayeross.data.navidrome.RadioRequests
+import com.lostf1sh.pixelplayeross.data.navidrome.isRadioTag
+import com.lostf1sh.pixelplayeross.data.navidrome.newRadioSongs
+import com.lostf1sh.pixelplayeross.data.navidrome.radioTag
+import com.lostf1sh.pixelplayeross.data.navidrome.radioTrackKey
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -299,7 +305,9 @@ class PlayerViewModel @Inject constructor(
     val playlistSelectionStateHolder: PlaylistSelectionStateHolder,
     private val sessionToken: SessionToken,
     private val mediaControllerFactory: com.lostf1sh.pixelplayeross.data.media.MediaControllerFactory,
-    private val dispatchers: DispatcherProvider
+    private val dispatchers: DispatcherProvider,
+    private val navidromeRepository: NavidromeRepository,
+    private val radioRequests: RadioRequests
 ) : ViewModel() {
 
     private val _playerUiState = MutableStateFlow(PlayerUiState())
@@ -1566,6 +1574,8 @@ class PlayerViewModel @Inject constructor(
         traceSection("PlayerViewModel.init") {
             Timber.tag("PlayerViewModel").i("init started.")
 
+            viewModelScope.launch { radioRequests.requests.collect(::startRadio) }
+
 
             viewModelScope.launch {
                 userPreferencesRepository.migrateTabOrder()
@@ -1992,7 +2002,7 @@ class PlayerViewModel @Inject constructor(
             playLoadedControllerItem(controller, reusableTargetIndex)
             if (isVoluntaryPlay) {
                 incrementSongScore(song)
-                if (playlistId != null && queueName != "None") {
+                if (playlistId != null && !isRadioTag(playlistId) && queueName != "None") {
                     appShortcutManager.updateLastPlaylistShortcut(playlistId, queueName)
                 }
             }
@@ -2850,6 +2860,29 @@ class PlayerViewModel @Inject constructor(
     }
 
 
+    private var radioLoadJob: Job? = null
+    private val _radioPage = MutableStateFlow<RadioPage?>(null)
+    val radioPage: StateFlow<RadioPage?> = _radioPage.asStateFlow()
+    private val _radioNavigationRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val radioNavigationRequests = _radioNavigationRequests.asSharedFlow()
+
+    /** Opens the radio page of [seed] and fills it. Playback only changes once the user plays it. */
+    private fun startRadio(seed: Song) {
+        radioLoadJob?.cancel()
+        _radioPage.value = RadioPage(seed)
+        _radioNavigationRequests.tryEmit(Unit)
+        radioLoadJob = viewModelScope.launch {
+            val seedId = navidromeRepository.radioSeedId(seed)
+            val similar = seedId?.let { navidromeRepository.similarSongs(it).getOrNull() }.orEmpty()
+            val songs = newRadioSongs(similar, setOf(radioTrackKey(seed.title, seed.artist)))
+            _radioPage.value = if (seedId == null || songs.isEmpty()) {
+                RadioPage(seed, isUnavailable = true)
+            } else {
+                RadioPage(seed, (listOf(seed) + songs).toImmutableList(), radioTag(seedId))
+            }
+        }
+    }
+
     fun playSongs(songsToPlay: List<Song>, startSong: Song, queueName: String = "None", playlistId: String? = null) {
         cancelPendingFullQueuePlayback()
         val requestToken = beginDirectPlaybackRequest()
@@ -3095,7 +3128,7 @@ class PlayerViewModel @Inject constructor(
         }
         val effectiveStartSong = songsToPlay.firstOrNull { it.id == startSong.id } ?: songsToPlay.first()
 
-        if (playlistId != null && queueName != "None") {
+        if (playlistId != null && !isRadioTag(playlistId) && queueName != "None") {
             appShortcutManager.updateLastPlaylistShortcut(playlistId, queueName)
         }
 

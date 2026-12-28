@@ -371,6 +371,17 @@ class NavidromeApiService @Inject constructor(
     }
 
     /**
+     * Songs similar to a song. Behind octo-fiesta this includes tracks not in the library.
+     */
+    suspend fun getSimilarSongs(songId: String, count: Int): Result<List<JSONObject>> {
+        val params = mapOf("id" to songId, "count" to count.toString())
+        return requestAndParse("getSimilarSongs2", params).map { response ->
+            val songs = response.optJSONObject("similarSongs2")?.optJSONArray("song")
+            (0 until (songs?.length() ?: 0)).mapNotNull { songs?.optJSONObject(it) }
+        }
+    }
+
+    /**
      * Append a song to a playlist on the server.
      */
     suspend fun addSongToPlaylist(playlistId: String, songId: String): Result<Unit> {
