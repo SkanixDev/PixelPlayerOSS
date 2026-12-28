@@ -266,4 +266,7 @@
     <string name="musicbrainz_match_score">Fiabilité de la correspondance : %1$d %%</string>
     <string name="musicbrainz_applied">Identifiants MusicBrainz enregistrés. L\'année manquante et les noms génériques ont été complétés.</string>
     <string name="cloud_playlist_download">Télécharger la playlist</string>
+    <string name="stats_listenbrainz_not_connected">ListenBrainz n\'est pas connecté dans cette appli</string>
+    <string name="stats_listenbrainz_imported">ListenBrainz : écoutes ajoutées : %1$d</string>
+    <string name="stats_listenbrainz_failed">Échec de la synchro ListenBrainz : %1$s</string>
 </resources>

@@ -92,6 +92,8 @@ import com.lostf1sh.pixelplayeross.presentation.viewmodel.ColorSchemePair
 import com.lostf1sh.pixelplayeross.utils.ArtworkTransportSanitizer
 import com.lostf1sh.pixelplayeross.utils.MediaItemBuilder
 import com.lostf1sh.pixelplayeross.data.navidrome.NavidromeRepository
+import com.lostf1sh.pixelplayeross.data.navidrome.isExternalServerTrackId
+import com.lostf1sh.pixelplayeross.data.worker.AdoptDownloadedTrackWorker
 import com.lostf1sh.pixelplayeross.di.AppScope
 import com.lostf1sh.pixelplayeross.presentation.viewmodel.ListeningStatsTracker
 import kotlin.math.abs
@@ -1026,6 +1028,19 @@ class MusicService : MediaSessionService() {
         super.onDestroy()
     }
 
+    /** Playing an external track makes the server download it; follow up once it has. */
+    private fun adoptIfExternalTrack(mediaItem: MediaItem?) {
+        val songId = getNavidromeId(mediaItem)?.takeIf(::isExternalServerTrackId) ?: return
+        val metadata = mediaItem?.mediaMetadata ?: return
+        AdoptDownloadedTrackWorker.enqueue(
+            context = this,
+            songId = songId,
+            title = metadata.title?.toString() ?: return,
+            artist = metadata.artist?.toString().orEmpty(),
+            album = metadata.albumTitle?.toString().orEmpty()
+        )
+    }
+
     private fun getNavidromeId(mediaItem: MediaItem?): String? {
         if (mediaItem == null) return null
         return mediaItem.mediaMetadata.extras?.getString(MediaItemBuilder.EXTERNAL_EXTRA_NAVIDROME_ID)
@@ -1221,6 +1236,7 @@ class MusicService : MediaSessionService() {
             }
             mediaItem?.let(::grantArtworkUriPermissionsToConnectedControllers)
             syncLocalListeningStatsFromPlayer(mediaSession?.player ?: engine.masterPlayer, forceNewSession = true)
+            adoptIfExternalTrack(mediaItem)
             if (isNavidromeMediaItem(mediaItem)) {
                 reportNavidromePlayback("starting")
                 if (engine.masterPlayer.isPlaying) {

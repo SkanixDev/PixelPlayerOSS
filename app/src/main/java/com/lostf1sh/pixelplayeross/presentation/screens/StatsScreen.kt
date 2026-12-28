@@ -159,6 +159,8 @@ import com.lostf1sh.pixelplayeross.presentation.recap.RecapStatsCard
 import com.lostf1sh.pixelplayeross.presentation.stats.displayNameRes
 import com.lostf1sh.pixelplayeross.presentation.viewmodel.PlayerViewModel
 import com.lostf1sh.pixelplayeross.presentation.viewmodel.RecapEntryViewModel
+import android.widget.Toast
+import com.lostf1sh.pixelplayeross.presentation.viewmodel.ListenBrainzSyncResult
 import com.lostf1sh.pixelplayeross.presentation.viewmodel.StatsViewModel
 import com.lostf1sh.pixelplayeross.utils.formatListeningDurationCompact
 import com.lostf1sh.pixelplayeross.utils.shapes.RoundedStarShape
@@ -192,6 +194,21 @@ fun StatsScreen(
     val lazyListState = rememberLazyListState()
     val density = LocalDensity.current
     val coroutineScope = rememberCoroutineScope()
+
+    val context = LocalContext.current
+    LaunchedEffect(statsViewModel) {
+        statsViewModel.listenBrainzSyncResults.collect { result ->
+            val message = when (result) {
+                ListenBrainzSyncResult.NotConnected ->
+                    context.getString(R.string.stats_listenbrainz_not_connected)
+                is ListenBrainzSyncResult.Imported ->
+                    context.getString(R.string.stats_listenbrainz_imported, result.count)
+                is ListenBrainzSyncResult.Failed ->
+                    context.getString(R.string.stats_listenbrainz_failed, result.reason)
+            }
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        }
+    }
 
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val minTopBarHeight = 62.dp + statusBarHeight

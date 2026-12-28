@@ -17,7 +17,10 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -30,6 +33,13 @@ import kotlinx.coroutines.withContext
 import timber.log.Timber
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+
+/** What a manual ListenBrainz sync did. */
+sealed interface ListenBrainzSyncResult {
+    data object NotConnected : ListenBrainzSyncResult
+    data class Imported(val count: Int) : ListenBrainzSyncResult
+    data class Failed(val reason: String) : ListenBrainzSyncResult
+}
 
 @HiltViewModel
 class StatsViewModel @Inject constructor(
@@ -58,6 +68,10 @@ class StatsViewModel @Inject constructor(
     private val _homeOverviewState =
         MutableStateFlow<HomeStatsOverviewState>(HomeStatsOverviewState.Loading)
     val homeOverviewState: StateFlow<HomeStatsOverviewState> = _homeOverviewState.asStateFlow()
+
+    private val _listenBrainzSyncResults = MutableSharedFlow<ListenBrainzSyncResult>()
+    val listenBrainzSyncResults: SharedFlow<ListenBrainzSyncResult> =
+        _listenBrainzSyncResults.asSharedFlow()
 
     /** Only the latest home refresh may publish, so an older result never overwrites a newer one. */
     private var homeOverviewJob: Job? = null
@@ -88,13 +102,20 @@ class StatsViewModel @Inject constructor(
      */
     private fun syncListenBrainzHistory(force: Boolean) {
         viewModelScope.launch(dispatchers.io) {
-            try {
-                listenBrainzHistorySync.sync(force)
+            val result = try {
+                if (!listenBrainzHistorySync.hasUsableAccount()) {
+                    ListenBrainzSyncResult.NotConnected
+                } else {
+                    ListenBrainzSyncResult.Imported(listenBrainzHistorySync.sync(force))
+                }
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (throwable: Exception) {
                 Timber.w(throwable, "ListenBrainz history sync failed")
+                ListenBrainzSyncResult.Failed(throwable.message ?: throwable.javaClass.simpleName)
             }
+            // Only a refresh the user asked for reports back.
+            if (force) _listenBrainzSyncResults.emit(result)
         }
     }
 

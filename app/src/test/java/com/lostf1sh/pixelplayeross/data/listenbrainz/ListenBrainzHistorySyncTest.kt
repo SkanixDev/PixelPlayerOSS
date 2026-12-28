@@ -123,6 +123,17 @@ class ListenBrainzHistorySyncTest {
     }
 
     @Test
+    fun keepsThePagesReadBeforeALaterOneFails() = runTest {
+        val sync = sync()
+        var call = 0
+        coEvery { repository.fetchListens(any(), any()) } answers {
+            if (call++ == 0) listOf(listen(now - 3_600_000, "A", "Artist")) else error("refused")
+        }
+
+        assertThat(sync.sync(force = true, nowMillis = now)).isEqualTo(1)
+    }
+
+    @Test
     fun doesNothingWhenNotAuthorized() = runTest {
         val sync = sync()
         every { repository.isAuthorized() } returns false

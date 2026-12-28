@@ -891,6 +891,50 @@ class NavidromeRepository @Inject constructor(
     }
 
     /**
+     * Swaps an external track for its library copy once the server has downloaded and scanned
+     * it, in the library and in the app playlists, without a full sync. Returns false while the
+     * server has no library copy yet.
+     */
+    suspend fun adoptDownloadedTrack(
+        externalId: String,
+        title: String,
+        artist: String,
+        album: String
+    ): Result<Boolean> {
+        if (!isLoggedIn) return Result.success(false)
+
+        return withContext(Dispatchers.IO) {
+            try {
+                val results = NavidromeResponseParser.parseSongs(api.searchSongs(title).getOrThrow())
+                val copy = findLibraryCopy(title, artist, album, results)
+                    ?: return@withContext Result.success(false)
+
+                dao.insertSongs(listOf(copy.toEntity(LIBRARY_PLAYLIST_ID)))
+                syncUnifiedLibrarySongsFromNavidrome()
+
+                val oldId = toUnifiedSongId(externalId).toString()
+                val newId = toUnifiedSongId(copy.id).toString()
+                playlistPreferencesRepository.userPlaylistsFlow.first()
+                    .filter { oldId in it.songIds }
+                    .forEach { playlist ->
+                        playlistPreferencesRepository.updatePlaylist(
+                            playlist.copy(
+                                songIds = playlist.songIds
+                                    .map { if (it == oldId) newId else it }
+                                    .distinct()
+                            )
+                        )
+                    }
+                Result.success(true)
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                Timber.w(e, "$TAG: Could not look up the downloaded copy of $externalId")
+                Result.failure(e)
+            }
+        }
+    }
+
+    /**
      * Search local cached songs.
      */
     fun searchLocalSongs(query: String): Flow<List<Song>> {

@@ -7,6 +7,7 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkManager
+import com.google.gson.stream.MalformedJsonException
 import com.lostf1sh.pixelplayeross.data.database.ListenBrainzDao
 import com.lostf1sh.pixelplayeross.data.database.ListenBrainzPendingListenEntity
 import com.lostf1sh.pixelplayeross.data.worker.ScrobbleFlushWorker
@@ -231,7 +232,15 @@ class ListenBrainzRepository @Inject constructor(
         val token = cachedToken ?: throw IllegalStateException("ListenBrainz not connected")
         val userName = _accountState.value.userName?.takeIf { it.isNotBlank() }
             ?: throw IllegalStateException("ListenBrainz account has no user name")
-        val response = api.getListens(authHeader(token), userName, maxTs, count)
+        val response = try {
+            api.getListens(authHeader(token), userName, maxTs, count)
+        } catch (e: MalformedJsonException) {
+            // An HTML "verifying your browser" page comes back in place of the listens.
+            throw IllegalStateException(
+                "ListenBrainz asked for a browser check instead of sending listens. Try again later.",
+                e
+            )
+        }
         if (response.code() == 401) markAuthInvalid()
         if (!response.isSuccessful) {
             throw IllegalStateException("ListenBrainz listens request failed: HTTP ${response.code()}")

@@ -5,6 +5,7 @@ import com.lostf1sh.pixelplayeross.data.model.Album
 import com.lostf1sh.pixelplayeross.data.model.Artist
 import com.lostf1sh.pixelplayeross.data.model.Playlist
 import com.lostf1sh.pixelplayeross.data.model.Song
+import com.lostf1sh.pixelplayeross.data.navidrome.model.NavidromeSong
 import com.lostf1sh.pixelplayeross.data.stream.CloudMusicUtils
 import java.text.Normalizer
 
@@ -119,6 +120,19 @@ class ServerTrackIndex(songs: List<NavidromeSongEntity>) {
             if (!isExternalServerTrackId(song.navidromeId)) return@map song
             libraryAlbumIds[song.albumKey()]?.let { song.copy(albumId = it) } ?: song
         }
+}
+
+/** The library track among [candidates] that an external track became once downloaded. */
+fun findLibraryCopy(
+    title: String,
+    artist: String,
+    album: String,
+    candidates: List<NavidromeSong>
+): NavidromeSong? = candidates.firstOrNull {
+    !isExternalServerTrackId(it.id) &&
+        matchText(it.title) == matchText(title) &&
+        mainArtist(it.artist) == mainArtist(artist) &&
+        matchText(it.album) == matchText(album)
 }
 
 private val FEATURING = Regex("""[(\[]\s*(feat|ft)\b[^)\]]*[)\]]|\s(feat|ft)\..*$""")

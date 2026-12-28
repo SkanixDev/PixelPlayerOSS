@@ -12,6 +12,7 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
@@ -35,10 +36,17 @@ class ListenBrainzHistorySync @Inject constructor(
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val mutex = Mutex()
 
+    /** False while there is no usable account, in which case [sync] does nothing. */
+    fun hasUsableAccount(): Boolean =
+        repository.isAuthorized() && !repository.accountState.value.userName.isNullOrBlank()
+
     /**
      * Imports listens newer than the last sync. Skipped when synced less than [MIN_INTERVAL_MS]
      * ago unless [force]. Returns how many plays were added; throws when ListenBrainz cannot be
      * read, leaving the sync position untouched so the next run retries.
+     *
+     * ListenBrainz may refuse to serve a long history in one go. The pages read before that are
+     * imported, and the next run carries on from where this one stopped.
      */
     suspend fun sync(force: Boolean = false, nowMillis: Long = System.currentTimeMillis()): Int =
         mutex.withLock {
@@ -51,43 +59,68 @@ class ListenBrainzHistorySync @Inject constructor(
             }
 
             val accountKey = "${account.serverUrl.orEmpty()}|${account.userName}"
-            val watermarkSec = if (prefs.getString(KEY_ACCOUNT, null) == accountKey) {
-                prefs.getLong(KEY_WATERMARK_SEC, 0L)
-            } else {
-                0L
-            }
+            val sameAccount = prefs.getString(KEY_ACCOUNT, null) == accountKey
+            val watermarkSec = if (sameAccount) prefs.getLong(KEY_WATERMARK_SEC, 0L) else 0L
+            val resumeSec = if (sameAccount) prefs.getLong(KEY_RESUME_MAX_SEC, 0L) else 0L
             val floorSec = if (watermarkSec > 0L) {
                 watermarkSec - TimeUnit.MILLISECONDS.toSeconds(RESCAN_OVERLAP_MS)
             } else {
                 TimeUnit.MILLISECONDS.toSeconds(nowMillis - HISTORY_WINDOW_MS)
             }
 
-            val fetched = fetchListensAfter(floorSec)
-            val newestSec = fetched.maxOfOrNull { it.listenedAt ?: 0L } ?: watermarkSec
-            val imported = importListens(fetched)
+            val fetched = fetchListensAfter(floorSec, resumeSec.takeIf { it > 0L })
+            val newestSec = if (resumeSec > 0L) {
+                prefs.getLong(KEY_RESUME_NEWEST_SEC, 0L)
+            } else {
+                fetched.listens.maxOfOrNull { it.listenedAt ?: 0L } ?: watermarkSec
+            }
+            val imported = importListens(fetched.listens)
 
             prefs.edit {
                 putString(KEY_ACCOUNT, accountKey)
-                putLong(KEY_WATERMARK_SEC, maxOf(newestSec, watermarkSec))
+                if (fetched.resumeMaxSec == null) {
+                    putLong(KEY_WATERMARK_SEC, maxOf(newestSec, watermarkSec))
+                    remove(KEY_RESUME_MAX_SEC)
+                    remove(KEY_RESUME_NEWEST_SEC)
+                } else {
+                    // The watermark waits until everything down to it has been read.
+                    putLong(KEY_WATERMARK_SEC, watermarkSec)
+                    putLong(KEY_RESUME_MAX_SEC, fetched.resumeMaxSec)
+                    putLong(KEY_RESUME_NEWEST_SEC, newestSec)
+                }
                 putLong(KEY_LAST_RUN_MS, nowMillis)
             }
             imported
         }
 
-    /** All listens with a timestamp after [floorSec], paging backwards from the newest. */
-    private suspend fun fetchListensAfter(floorSec: Long): List<ListenBrainzListen> {
+    /** [resumeMaxSec] is where to carry on from, or null when nothing is left to read. */
+    private class Fetched(val listens: List<ListenBrainzListen>, val resumeMaxSec: Long?)
+
+    /**
+     * Listens with a timestamp after [floorSec], paging backwards from [startMaxSec], or from the
+     * newest. A failing first page throws; a later one ends the run with what was read.
+     */
+    private suspend fun fetchListensAfter(floorSec: Long, startMaxSec: Long?): Fetched {
         val result = mutableListOf<ListenBrainzListen>()
-        var maxTs: Long? = null
-        repeat(MAX_PAGES) {
-            val page = repository.fetchListens(maxTs, PAGE_SIZE)
+        var maxTs = startMaxSec
+        repeat(MAX_PAGES) { index ->
+            val page = try {
+                repository.fetchListens(maxTs, PAGE_SIZE)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (index == 0) throw e
+                Timber.w(e, "ListenBrainz history sync stopped after %d pages", index)
+                return Fetched(result, maxTs)
+            }
             val timestamps = page.mapNotNull { it.listenedAt }
-            if (timestamps.isEmpty()) return result
+            if (timestamps.isEmpty()) return Fetched(result, null)
             result += page.filter { (it.listenedAt ?: 0L) > floorSec }
             val oldest = timestamps.min()
-            if (oldest <= floorSec || oldest == maxTs) return result
+            if (oldest <= floorSec || oldest == maxTs) return Fetched(result, null)
             maxTs = oldest
         }
-        return result
+        return Fetched(result, maxTs)
     }
 
     private suspend fun importListens(listens: List<ListenBrainzListen>): Int {
@@ -234,6 +267,8 @@ class ListenBrainzHistorySync @Inject constructor(
         const val KEY_ACCOUNT = "account"
         const val KEY_WATERMARK_SEC = "watermark_sec"
         const val KEY_LAST_RUN_MS = "last_run_ms"
+        const val KEY_RESUME_MAX_SEC = "resume_max_sec"
+        const val KEY_RESUME_NEWEST_SEC = "resume_newest_sec"
 
         const val PAGE_SIZE = 1000
         const val MAX_PAGES = 50

@@ -290,4 +290,7 @@
     <string name="musicbrainz_match_score">Match confidence: %1$d%%</string>
     <string name="musicbrainz_applied">MusicBrainz identifiers saved. Missing year and placeholder names were enriched.</string>
 
+    <string name="stats_listenbrainz_not_connected">ListenBrainz is not connected in this app</string>
+    <string name="stats_listenbrainz_imported">ListenBrainz: plays added: %1$d</string>
+    <string name="stats_listenbrainz_failed">ListenBrainz sync failed: %1$s</string>
 </resources>
