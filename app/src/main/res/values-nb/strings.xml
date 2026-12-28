@@ -236,6 +236,8 @@
     <string name="cloud_downloading">Laster ned…</string>
     <string name="cloud_download_progress">%1$d %%</string>
     <string name="cloud_remove_download">Fjern nedlasting</string>
+    <string name="server_track_downloaded">Lastet ned på serveren</string>
+    <string name="server_track_not_downloaded">Ikke lastet ned ennå</string>
     <string name="cloud_download_retry">Prøv igjen</string>
     <string name="cloud_album_download">Last ned album</string>
     <string name="cloud_album_remove_downloads">Fjern nedlastinger</string>

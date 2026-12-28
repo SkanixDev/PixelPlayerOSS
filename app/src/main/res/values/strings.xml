@@ -259,6 +259,8 @@
     <string name="cloud_downloading">Downloading…</string>
     <string name="cloud_download_progress">%1$d%%</string>
     <string name="cloud_remove_download">Remove download</string>
+    <string name="server_track_downloaded">Downloaded on the server</string>
+    <string name="server_track_not_downloaded">Not downloaded yet</string>
     <string name="cloud_download_retry">Retry</string>
     <string name="cloud_album_download">Download album</string>
     <string name="cloud_playlist_download">Download playlist</string>

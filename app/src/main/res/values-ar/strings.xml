@@ -236,6 +236,8 @@
     <string name="cloud_downloading">جاري التنزيل…</string>
     <string name="cloud_download_progress">%1$d%%</string>
     <string name="cloud_remove_download">إزالة التنزيل</string>
+    <string name="server_track_downloaded">تم التنزيل على الخادم</string>
+    <string name="server_track_not_downloaded">لم يتم التنزيل بعد</string>
     <string name="cloud_download_retry">إعادة المحاولة</string>
     <string name="cloud_album_download">تنزيل الألبوم</string>
     <string name="cloud_album_remove_downloads">إزالة التنزيلات</string>

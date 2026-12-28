@@ -1,7 +1,10 @@
 package com.lostf1sh.pixelplayeross.data.navidrome
 
+import com.lostf1sh.pixelplayeross.data.database.NavidromeSongEntity
 import com.lostf1sh.pixelplayeross.data.model.Playlist
 import com.lostf1sh.pixelplayeross.data.model.Song
+import io.mockk.every
+import io.mockk.mockk
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -118,5 +121,41 @@ class ServerTrackTest {
         )
 
         assertEquals(listOf(ServerPlaylistAddition("p1", "ext-deezer-song-1")), additions)
+    }
+
+    private fun cached(
+        navidromeId: String,
+        title: String,
+        artist: String = "Daft Punk",
+        album: String = "Discovery",
+        albumId: String? = navidromeId + "-album"
+    ) = mockk<NavidromeSongEntity>().also {
+        every { it.navidromeId } returns navidromeId
+        every { it.title } returns title
+        every { it.artist } returns artist
+        every { it.albumArtist } returns null
+        every { it.album } returns album
+        every { it.albumId } returns albumId
+    }
+
+    @Test
+    fun `external twin of a library song is dropped and resolves to it`() {
+        val library = cached("a", "Digital Love (feat. DJ Sneak)")
+        val external = cached("ext-deezer-song-1", "digital love", artist = "Daft Punk, DJ Sneak")
+        val index = ServerTrackIndex(listOf(library, external))
+
+        assertEquals(listOf(library), index.deduplicate(listOf(library, external)))
+        assertEquals("a", index.songId(external))
+    }
+
+    @Test
+    fun `external song without a library copy is kept`() {
+        val library = cached("a", "One More Time")
+        val external = cached("ext-deezer-song-2", "Aerodynamic", albumId = null)
+        val other = cached("ext-deezer-song-3", "One More Time", album = "Alive 2007")
+        val index = ServerTrackIndex(listOf(library))
+
+        assertEquals("ext-deezer-song-2", index.songId(external))
+        assertEquals("ext-deezer-song-3", index.songId(other))
     }
 }

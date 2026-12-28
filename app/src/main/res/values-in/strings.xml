@@ -236,6 +236,8 @@
     <string name="cloud_downloading">Mengunduh…</string>
     <string name="cloud_download_progress">%1$d%%</string>
     <string name="cloud_remove_download">Hapus unduhan</string>
+    <string name="server_track_downloaded">Sudah diunduh di server</string>
+    <string name="server_track_not_downloaded">Belum diunduh</string>
     <string name="cloud_download_retry">Coba lagi</string>
     <string name="cloud_album_download">Unduh album</string>
     <string name="cloud_album_remove_downloads">Hapus unduhan</string>

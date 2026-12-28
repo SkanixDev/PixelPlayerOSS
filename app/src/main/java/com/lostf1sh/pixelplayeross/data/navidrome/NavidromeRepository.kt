@@ -954,7 +954,8 @@ class NavidromeRepository @Inject constructor(
      * Sync Navidrome songs to the unified music library.
      */
     suspend fun syncUnifiedLibrarySongsFromNavidrome() {
-        val navidromeSongs = dao.getAllNavidromeSongsList()
+        val cachedSongs = dao.getAllNavidromeSongsList()
+        val navidromeSongs = ServerTrackIndex(cachedSongs).deduplicate(cachedSongs)
         val existingUnifiedIds = musicDao.getAllNavidromeSongIds()
 
         if (navidromeSongs.isEmpty()) {
@@ -1111,9 +1112,10 @@ class NavidromeRepository @Inject constructor(
         navidromeEntities: List<NavidromeSongEntity>
     ) {
         try {
-            val unifiedSongIds = navidromeEntities.map { entity ->
-                toUnifiedSongId(entity.navidromeId).toString()
-            }
+            val index = ServerTrackIndex(dao.getAllNavidromeSongsList())
+            val unifiedSongIds = navidromeEntities
+                .map { entity -> toUnifiedSongId(index.songId(entity)).toString() }
+                .distinct()
 
             val appPlaylistId = getAppPlaylistIdForNavidrome(navidromePlaylistId)
             val allPlaylists = playlistPreferencesRepository.userPlaylistsFlow

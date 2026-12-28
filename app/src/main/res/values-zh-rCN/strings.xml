@@ -256,6 +256,8 @@
     <string name="cloud_downloading">正在下载…</string>
     <string name="cloud_download_progress">%1$d%%</string>
     <string name="cloud_remove_download">移除下载</string>
+    <string name="server_track_downloaded">已下载到服务器</string>
+    <string name="server_track_not_downloaded">尚未下载</string>
     <string name="cloud_download_retry">重试</string>
     <string name="cloud_album_download">下载专辑</string>
     <string name="cloud_album_remove_downloads">移除下载</string>
