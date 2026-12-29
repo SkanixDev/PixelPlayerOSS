@@ -47,4 +47,6 @@
     <string name="presentation_batch_e_save_as_format">Enregistrer sous : %1$s</string>
     <string name="presentation_batch_e_save_as_playlist_sheet_title">Enregistrer comme liste de lecture</string>
     <string name="presentation_batch_e_search_songs_to_include_placeholder">Rechercher des chansons à inclure…</string>
+    <string name="presentation_batch_e_queue_screen_title">File d\'attente</string>
+    <string name="presentation_batch_e_now_playing">En cours de lecture</string>
 </resources>
