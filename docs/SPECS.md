@@ -11,7 +11,7 @@ La home se construit pendant la refonte, pour ne pas la dessiner deux fois.
 | Sync Spotify | en service | voir « Suivi » en section 2 |
 | Weekly Jams / Exploration | en service (`listenbrainz-sync`) | — |
 | Pi géré depuis le dépôt | fait | — |
-| Refonte graphique et home | **en cours** : première version de l'accueil | albums à redécouvrir, menu d'un titre, lecteur, mini-lecteur et barre du bas |
+| Refonte graphique et home | **en cours** : accueil, menu d’un titre et lecteur | albums à redécouvrir, mini-lecteur et barre du bas, file d’attente |
 | Playlists « ✦ » (découverte, thèmes) | prototype de découverte seulement | après la refonte |
 | Connect et jams | étudié, rien de codé | à placer dans l'ordre |
 
