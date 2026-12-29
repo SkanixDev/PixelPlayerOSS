@@ -1,0 +1,82 @@
+# Music server stack for the Raspberry Pi. Paths are relative to the folder that links to this
+# file (see README.md), where this repository is cloned as ./repo and the data lives.
+services:
+  navidrome:
+    image: deluan/navidrome:latest
+    user: "1000:1000"
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4533:4533"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      ND_BACKUP_PATH: /backup
+      ND_BACKUP_SCHEDULE: "0 4 * * *"
+      ND_BACKUP_COUNT: "7"
+    volumes:
+      - ./data:/data
+      - ./backup:/backup
+      - ${MUSIC_DIR}:/music:ro
+
+  octo-fiesta:
+    image: ghcr.io/v1ck3s/octo-fiesta:dev
+    user: "1000:1000"
+    restart: unless-stopped
+    depends_on:
+      - navidrome
+    volumes:
+      - ./octo-data:/config
+      - ${MUSIC_DIR}:/music
+    environment:
+      - Subsonic__Url=http://navidrome:4533
+      - Library__DownloadPath=/music
+      - Subsonic__AdminUsername=${NAVIDROME_USERNAME}
+      - Subsonic__AdminPassword=${NAVIDROME_PASSWORD}
+      - Deezer__Arl=${DEEZER_ARL}
+      - Deezer__Quality=${DEEZER_QUALITY:-MP3_320}
+      - Subsonic__MusicService=${MUSIC_SERVICE:-Deezer}
+
+  listenbrainz-sync:
+    build: ./repo/tools/listenbrainz-sync
+    restart: unless-stopped
+    depends_on:
+      - octo-fiesta
+    volumes:
+      - ./listenbrainz-sync/state:/state
+    environment:
+      - LISTENBRAINZ_USERNAME=${LISTENBRAINZ_USERNAME:-}
+      - LISTENBRAINZ_TOKEN=${LISTENBRAINZ_TOKEN:-}
+      - DRY_RUN=${LISTENBRAINZ_DRY_RUN:-false}
+      - BRIDGE_DEBUG=${BRIDGE_DEBUG:-false}
+      - SUBSONIC_URL=http://octo-fiesta:8080
+      - NODE_OPTIONS=--network-family-autoselection-attempt-timeout=5000
+      - SUBSONIC_USERNAME=${NAVIDROME_USERNAME}
+      - SUBSONIC_PASSWORD=${NAVIDROME_PASSWORD}
+
+  spotify-sync:
+    build: ./repo/tools/spotify-sync
+    user: "1000:1000"
+    restart: unless-stopped
+    depends_on:
+      - octo-fiesta
+    volumes:
+      - ./spotify-sync/state:/state
+    environment:
+      - SPOTIFY_CLIENT_ID=${SPOTIFY_CLIENT_ID:-}
+      - ONLY_PLAYLISTS=${SPOTIFY_ONLY_PLAYLISTS:-}
+      - SUBSONIC_USERNAME=${NAVIDROME_USERNAME}
+      - SUBSONIC_PASSWORD=${NAVIDROME_PASSWORD}
+
+  octo-proxy:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      - octo-fiesta
+    ports:
+      - "5274:8080"
+    volumes:
+      - ./repo/deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
