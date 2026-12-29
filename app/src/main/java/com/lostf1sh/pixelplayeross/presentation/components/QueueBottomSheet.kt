@@ -1905,32 +1905,42 @@ fun QueuePlaylistSongItem(
     enableSwipeToDismiss: Boolean = false,
     swipeStateIdentity: Long = 0L,
     onDismissSong: () -> Unit = {},
-    isFromPlaylist: Boolean
+    isFromPlaylist: Boolean,
+    isFlat: Boolean = false
 ) {
     val colors = MaterialTheme.colorScheme
 
     val cornerRadius by animateDpAsState(
-        targetValue = if (isCurrentSong) 60.dp else 22.dp,
+        targetValue = if (isFlat) 12.dp else if (isCurrentSong) 60.dp else 22.dp,
         label = "cornerRadiusAnimation"
     )
 
     val itemShape = RoundedCornerShape(cornerRadius)
 
     val albumCornerRadius by animateDpAsState(
-        targetValue = if (isCurrentSong) 60.dp else 8.dp,
+        targetValue = if (isCurrentSong && !isFlat) 60.dp else 8.dp,
         label = "cornerRadiusAnimation"
     )
 
     val albumShape = RoundedCornerShape(albumCornerRadius)
 
     val elevation by animateDpAsState(
-        targetValue = if (isDragging) 4.dp else 1.dp,
+        targetValue = if (isDragging) 4.dp else if (isFlat) 0.dp else 1.dp,
         label = "elevationAnimation"
     )
 
-    val backgroundColor = colors.surfaceContainerLowest
-    val mvContainerColor = if (isCurrentSong) colors.tertiaryContainer else colors.surfaceContainerHigh
-    val mvContentColor = if (isCurrentSong) colors.onTertiaryContainer else colors.onSurface
+    val backgroundColor = when {
+        !isFlat -> colors.surfaceContainerLowest
+        isDragging -> colors.surfaceContainerHigh
+        else -> Color.Transparent
+    }
+    val mvContainerColor = when {
+        isFlat -> Color.Transparent
+        isCurrentSong -> colors.tertiaryContainer
+        else -> colors.surfaceContainerHigh
+    }
+    val mvContentColor =
+        if (isCurrentSong && !isFlat) colors.onTertiaryContainer else colors.onSurface
     val hapticView = LocalView.current
     val appHapticsConfig = LocalAppHapticsConfig.current
     val dismissScope = rememberCoroutineScope()
@@ -2035,7 +2045,7 @@ fun QueuePlaylistSongItem(
             shadowElevation = elevation
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 16.dp),
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = if (isFlat) 8.dp else 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 AnimatedVisibility(visible = isDragHandleVisible) {

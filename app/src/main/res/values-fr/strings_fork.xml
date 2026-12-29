@@ -17,4 +17,8 @@
         <item quantity="one">%d titre</item>
         <item quantity="other">%d titres</item>
     </plurals>
+    <string name="playlist_download_progress">%1$d sur %2$d téléchargés</string>
+    <string name="playlist_cancel_download">Annuler le téléchargement</string>
+    <string name="playlist_remove_downloads">Supprimer les téléchargements</string>
+    <string name="playlist_remove_downloads_body">Les titres restent sur ton serveur. Un titre présent dans une autre playlist est aussi supprimé de l’appareil.</string>
 </resources>

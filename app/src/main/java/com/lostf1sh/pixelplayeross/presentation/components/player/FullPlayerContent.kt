@@ -1,5 +1,9 @@
 package com.lostf1sh.pixelplayeross.presentation.components.player
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -588,7 +592,11 @@ fun FullPlayerContent(
             onFavoriteToggle = onFavoriteToggle,
             playerOnBaseColor = playerOnBaseColor,
             playerViewModel = playerViewModel,
-            gradientEdgeColor = LocalMaterialTheme.current.primaryContainer,
+            gradientEdgeColor = lerp(
+                LocalMaterialTheme.current.primaryContainer,
+                LocalMaterialTheme.current.surface,
+                0.5f
+            ),
             chipColor = playerOnAccentColor.copy(alpha = 0.8f),
             chipContentColor = playerAccentColor,
             onArtistClick = onSongMetadataArtistClick,
@@ -611,7 +619,11 @@ fun FullPlayerContent(
             onFavoriteToggle = onFavoriteToggle,
             playerOnBaseColor = playerOnBaseColor,
             playerViewModel = playerViewModel,
-            gradientEdgeColor = LocalMaterialTheme.current.primaryContainer,
+            gradientEdgeColor = lerp(
+                LocalMaterialTheme.current.primaryContainer,
+                LocalMaterialTheme.current.surface,
+                0.5f
+            ),
             chipColor = playerOnAccentColor.copy(alpha = 0.8f),
             chipContentColor = playerAccentColor,
             onArtistClick = onSongMetadataArtistClick,
@@ -619,9 +631,26 @@ fun FullPlayerContent(
         )
     }
 
+    val glowColor = LocalMaterialTheme.current.primaryContainer
+    val glowBaseColor = LocalMaterialTheme.current.surface
+
     Scaffold(
         containerColor = Color.Transparent,
-        modifier = Modifier.pointerInput(currentSheetState, queueGestureBottomExclusionPx) {
+        modifier = Modifier
+            // Fades in with the sheet, so the mini player keeps its flat color.
+            .drawBehind {
+                drawRect(
+                    brush = Brush.radialGradient(
+                        0f to glowColor,
+                        0.5f to lerp(glowColor, glowBaseColor, 0.65f),
+                        1f to glowBaseColor,
+                        center = Offset(size.width / 2f, size.height * 0.3f),
+                        radius = size.height * 0.75f
+                    ),
+                    alpha = expansionFractionProvider().coerceIn(0f, 1f)
+                )
+            }
+            .pointerInput(currentSheetState, queueGestureBottomExclusionPx) {
             val queueDragActivationThresholdPx = 4.dp.toPx()
             val quickFlickVelocityThreshold = -520f
 

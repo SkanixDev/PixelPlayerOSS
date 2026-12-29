@@ -1,5 +1,16 @@
 package com.lostf1sh.pixelplayeross.presentation.screens
 
+import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.CircularProgressIndicator
+import kotlinx.collections.immutable.ImmutableList
+import com.lostf1sh.pixelplayeross.data.model.Playlist
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.TopAppBar
 import android.widget.Toast
 import com.lostf1sh.pixelplayeross.presentation.navigation.navigateSafely
 import com.lostf1sh.pixelplayeross.presentation.navigation.navigateSafelyReplacing
@@ -216,6 +227,19 @@ fun PlaylistDetailScreen(
         CloudOfflineRepository.downloadCandidates(songsInPlaylist)
     }
 
+    val downloads by cloudDownloadsViewModel.uiState.collectAsStateWithLifecycle()
+    val cloudUris = remember(cloudSongsInPlaylist) {
+        cloudSongsInPlaylist.mapTo(HashSet()) { it.contentUriString }
+    }
+    val downloadedCount = remember(downloads, cloudUris) {
+        downloads.completed.count { it.sourceUri in cloudUris }
+    }
+    val isDownloading = remember(downloads, cloudUris) {
+        downloads.active.any { it.sourceUri in cloudUris }
+    }
+    val isFullyDownloaded = cloudUris.isNotEmpty() && downloadedCount == cloudUris.size
+    var showRemoveDownloadsConfirmation by remember { mutableStateOf(false) }
+
     LaunchedEffect(playlistId) {
         playlistViewModel.loadPlaylistDetails(playlistId)
     }
@@ -270,13 +294,18 @@ fun PlaylistDetailScreen(
     val reorderableState = rememberReorderableLazyListState(
         lazyListState = listState,
         onMove = { from, to ->
-            localReorderableEntries = localReorderableEntries.toMutableList().apply {
-                add(to.index, removeAt(from.index))
+            // The header is the list's first item, so songs sit one further down.
+            val fromSong = from.index - 1
+            val toSong = to.index - 1
+            if (fromSong in localReorderableEntries.indices && toSong in localReorderableEntries.indices) {
+                localReorderableEntries = localReorderableEntries.toMutableList().apply {
+                    add(toSong, removeAt(fromSong))
+                }
+                if (lastMovedFrom == null) {
+                    lastMovedFrom = fromSong
+                }
+                lastMovedTo = toSong
             }
-            if (lastMovedFrom == null) {
-                lastMovedFrom = from.index
-            }
-            lastMovedTo = to.index
         }
     )
 
@@ -293,7 +322,6 @@ fun PlaylistDetailScreen(
         }
     }
 
-    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(rememberTopAppBarState())
     // The cover would leave no room for the songs on short (landscape phone) windows.
     val hasRoomForCover = LocalWindowInfo.current.containerDpSize.height >= 560.dp
     // The same first songs the library thumbnail uses, so the collage matches it.
@@ -302,93 +330,43 @@ fun PlaylistDetailScreen(
             .mapNotNull { id -> songsInPlaylist.firstOrNull { it.id == id } }
             .toImmutableList()
     }
+    val isHeaderScrolledAway by remember {
+        derivedStateOf { listState.firstVisibleItemIndex > 0 }
+    }
+    val tintColor = MaterialTheme.colorScheme.primaryContainer
+    val surfaceColor = MaterialTheme.colorScheme.surface
 
     Scaffold(
+        containerColor = Color.Transparent,
         modifier = Modifier
-            .nestedScroll(scrollBehavior.nestedScrollConnection),
+            .background(surfaceColor)
+            .drawBehind {
+                if (!isHeaderScrolledAway) {
+                    val end = 420.dp.toPx()
+                    drawRect(
+                        brush = Brush.verticalGradient(listOf(tintColor, surfaceColor), endY = end),
+                        size = size.copy(height = end)
+                    )
+                }
+            },
         topBar = {
-            // TwoRowsTopAppBar styled like LargeFlexibleTopAppBar; it tells the title which row
-            // it is in, so the cover only shows above the expanded title.
-            TwoRowsTopAppBar(
-                title = { expanded ->
-                    Column(if (expanded) Modifier.fillMaxWidth() else Modifier) {
-                        if (expanded && hasRoomForCover && currentPlaylist != null) {
-                            PlaylistCover(
-                                playlist = currentPlaylist,
-                                playlistSongs = coverSongs,
-                                modifier = Modifier
-                                    .align(Alignment.CenterHorizontally)
-                                    .padding(bottom = 16.dp),
-                                size = 168.dp
-                            )
-                        }
-                        AutoScrollingText(
-                            modifier = Modifier.padding(start = 8.dp),
+            TopAppBar(
+                title = {
+                    if (isHeaderScrolledAway) {
+                        Text(
                             text = currentPlaylist?.name ?: fallbackPlaylistName,
-                            style = if (expanded) {
-                                MaterialTheme.typography.displaySmall.copy(fontFamily = RoundedSans)
-                            } else {
-                                LocalTextStyle.current.copy(fontFamily = RoundedSans)
-                            },
-                            gradientEdgeColor = MaterialTheme.colorScheme.surface
+                            fontFamily = RoundedSans,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 },
-                collapsedHeight = TopAppBarDefaults.LargeAppBarCollapsedHeight,
-                expandedHeight = TopAppBarDefaults.LargeFlexibleAppBarWithSubtitleExpandedHeight,
-                colors = TopAppBarDefaults.topAppBarColors(
-                    scrolledContainerColor = Color.Transparent,
-                    containerColor = Color.Transparent
-                ),
-                subtitle = { expanded ->
-                    Text(
-                        modifier = Modifier
-                            .padding(start = 8.dp)
-                            .then(if (expanded) Modifier.paddingFromBaseline(bottom = 28.dp) else Modifier),
-                        text = stringResource(
-                            R.string.presentation_batch_f_status_bullet_step,
-                            formatSongCount(songsInPlaylist.size),
-                            formatTotalDuration(songsInPlaylist)
-                        ),
-                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = RoundedSans),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                },
                 navigationIcon = {
-                    FilledTonalIconButton(
-                        modifier = Modifier.padding(start = 10.dp),
-                        colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            contentColor = MaterialTheme.colorScheme.onSurface
-                        ),
-                        onClick = onBackClick
-                    ) {
+                    IconButton(onClick = onBackClick) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.auth_cd_back))
                     }
                 },
-                actions = {
-                    IconButton(
-                        onClick = {
-                            playerViewModel.showSortingSheet() 
-                        }
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.Sort,
-                            contentDescription = sortSongsLabel
-                        )
-                    }
-                    if (!isFolderPlaylist) {
-                        FilledTonalIconButton(
-                            modifier = Modifier.padding(end = 10.dp),
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                contentColor = MaterialTheme.colorScheme.onSurface
-                            ),
-                            onClick = { showPlaylistOptionsSheet = true }
-                        ) { Icon(Icons.Filled.MoreVert, moreOptionsLabel) }
-                    }
-                },
-                scrollBehavior = scrollBehavior
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
             )
         }
     ) { innerPadding ->
@@ -416,330 +394,7 @@ fun PlaylistDetailScreen(
                     .fillMaxSize()
                     .padding(top = innerPadding.calculateTopPadding())
             ) {
-                val actionButtonsHeight = 42.dp
-                val playbackControlBottomPadding = if (isFolderPlaylist) 8.dp else 6.dp
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(62.dp)
-                        .padding(horizontal = 20.dp)
-                        .padding(bottom = playbackControlBottomPadding),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = {
-                            if (localReorderableSongs.isNotEmpty()) {
-                                playerViewModel.playSongs(
-                                    localReorderableSongs,
-                                    localReorderableSongs.first(),
-                                    currentPlaylist.name,
-                                    currentPlaylist.id,
-                                )
-                                if (playerStableState.isShuffleEnabled) playerViewModel.toggleShuffle()
-                            }
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(76.dp),
-                        enabled = localReorderableSongs.isNotEmpty(),
-                        shape = AbsoluteSmoothCornerShape(
-                            cornerRadiusTL = 60.dp,
-                            smoothnessAsPercentTR = 60,
-                            cornerRadiusTR = 14.dp,
-                            smoothnessAsPercentTL = 60,
-                            cornerRadiusBL = 60.dp,
-                            smoothnessAsPercentBR = 60,
-                            cornerRadiusBR = 14.dp,
-                            smoothnessAsPercentBL = 60
-                        ),
-                        contentPadding = PaddingValues(horizontal = 10.dp)
-                    ) {
-                        Icon(
-                            Icons.Rounded.PlayArrow,
-                            contentDescription = stringResource(R.string.cd_play),
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-                        TightWrapText(
-                            text = playItLabel,
-                            modifier = Modifier.padding(end = 4.dp),
-                            overflow = TextOverflow.Ellipsis,
-                            maxLines = 2,
-                            lineHeight = 20.sp
-                        )
-                    }
-                    FilledTonalButton(
-                        onClick = {
-                            if (localReorderableSongs.isNotEmpty()) {
-                                playerViewModel.playSongsShuffled(
-                                    songsToPlay = localReorderableSongs,
-                                    queueName = currentPlaylist.name,
-                                    playlistId = currentPlaylist.id,
-                                    startAtZero = true,
-                                )
-                            }
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(76.dp),
-                        enabled = localReorderableSongs.isNotEmpty(),
-                        shape = AbsoluteSmoothCornerShape(
-                            cornerRadiusTL = 14.dp,
-                            smoothnessAsPercentTR = 60,
-                            cornerRadiusTR = 60.dp,
-                            smoothnessAsPercentTL = 60,
-                            cornerRadiusBL = 14.dp,
-                            smoothnessAsPercentBR = 60,
-                            cornerRadiusBR = 60.dp,
-                            smoothnessAsPercentBL = 60
-                        ),
-                        contentPadding = PaddingValues(horizontal = 10.dp)
-                    ) {
-                        Icon(
-                            Icons.Rounded.Shuffle,
-                            contentDescription = shuffleLabel,
-                            modifier = Modifier.size(ButtonDefaults.IconSize)
-                        )
-                        Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-                        TightWrapText(
-                            text = shuffleLabel,
-                            modifier = Modifier.padding(end = 4.dp),
-                            overflow = TextOverflow.Ellipsis,
-                            maxLines = 2,
-                            lineHeight = 20.sp
-                        )
-                    }
-                }
-
-                if (isEditablePlaylist) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 20.dp, end = 20.dp, bottom = 8.dp, top = 2.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val reorderCornerRadius by animateDpAsState(
-                            targetValue = if (isReorderModeEnabled) 24.dp else 12.dp,
-                            label = "reorderCornerRadius"
-                        )
-                        val reorderButtonColor by animateColorAsState(
-                            targetValue = if (isReorderModeEnabled) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.surfaceContainerHigh,
-                            label = "reorderButtonColor"
-                        )
-                        val reorderIconColor by animateColorAsState(
-                            targetValue = if (isReorderModeEnabled) MaterialTheme.colorScheme.onTertiary else MaterialTheme.colorScheme.onSurface,
-                            label = "reorderIconColor"
-                        )
-
-                        val removeCornerRadius by animateDpAsState(
-                            targetValue = if (isRemoveModeEnabled) 24.dp else 12.dp,
-                            label = "removeCornerRadius"
-                        )
-                        val removeButtonColor by animateColorAsState(
-                            targetValue = if (isRemoveModeEnabled) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.surfaceContainerHigh,
-                            label = "removeButtonColor"
-                        )
-                        val removeIconColor by animateColorAsState(
-                            targetValue = if (isRemoveModeEnabled) MaterialTheme.colorScheme.onTertiary else MaterialTheme.colorScheme.onSurface,
-                            label = "removeIconColor"
-                        )
-
-                        Button(
-                            onClick = { showAddSongsSheet = true },
-                            shape = CircleShape,
-                            contentPadding = PaddingValues(horizontal = 12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer
-                            ),
-                            modifier = Modifier
-                                .height(actionButtonsHeight)
-                                .animateContentSize()
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = addSongsCd,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                modifier = Modifier.padding(end = 4.dp),
-                                text = addLabel,
-                                style = MaterialTheme.typography.labelLarge,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-
-                        val chipScrollState = rememberScrollState()
-                        val showStartFade by remember {
-                            derivedStateOf { chipScrollState.value > 0 }
-                        }
-                        val showEndFade by remember {
-                            derivedStateOf { chipScrollState.value < chipScrollState.maxValue }
-                        }
-
-                        BoxWithConstraints(
-                            modifier = Modifier
-                                .weight(1f)
-                                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                                .drawWithContent {
-                                    drawContent()
-                                    val gradientWidth = 8.dp.toPx()
-
-                                    if (showStartFade) {
-                                        drawRect(
-                                            brush = Brush.horizontalGradient(
-                                                colors = listOf(Color.Transparent, Color.Black),
-                                                endX = gradientWidth
-                                            ),
-                                            blendMode = BlendMode.DstIn
-                                        )
-                                    }
-
-                                    if (showEndFade) {
-                                        drawRect(
-                                            brush = Brush.horizontalGradient(
-                                                colors = listOf(Color.Black, Color.Transparent),
-                                                startX = this.size.width - gradientWidth
-                                            ),
-                                            blendMode = BlendMode.DstIn
-                                        )
-                                    }
-                                }
-                        ) {
-                            val containerWidthPx = constraints.maxWidth
-
-                            Layout(
-                                modifier = Modifier.horizontalScroll(chipScrollState),
-                                content = {
-                                    Button(
-                                        onClick = { isRemoveModeEnabled = !isRemoveModeEnabled },
-                                        shape = RoundedCornerShape(removeCornerRadius),
-                                        contentPadding = PaddingValues(horizontal = 8.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = removeButtonColor,
-                                            contentColor = removeIconColor
-                                        ),
-                                        modifier = Modifier
-                                            .height(actionButtonsHeight)
-                                            .animateContentSize()
-                                            .clip(RoundedCornerShape(removeCornerRadius))
-                                    ) {
-                                        Icon(
-                                            modifier = Modifier.size(18.dp),
-                                            imageVector = Icons.Default.RemoveCircleOutline,
-                                            contentDescription = removeSongsCd,
-                                            tint = removeIconColor
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            modifier = Modifier.padding(end = 4.dp),
-                                            text = removeLabel,
-                                            color = removeIconColor,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
-
-                                    Button(
-                                        onClick = { isReorderModeEnabled = !isReorderModeEnabled },
-                                        shape = RoundedCornerShape(reorderCornerRadius),
-                                        contentPadding = PaddingValues(horizontal = 8.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = reorderButtonColor,
-                                            contentColor = reorderIconColor
-                                        ),
-                                        modifier = Modifier
-                                            .height(actionButtonsHeight)
-                                            .animateContentSize()
-                                            .clip(RoundedCornerShape(reorderCornerRadius))
-                                    ) {
-                                        Icon(
-                                            modifier = Modifier.size(22.dp),
-                                            painter = painterResource(R.drawable.drag_order_icon),
-                                            contentDescription = reorderSongsCd,
-                                            tint = reorderIconColor
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            modifier = Modifier.padding(end = 4.dp),
-                                            text = reorderLabel,
-                                            color = reorderIconColor,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
-                                }
-                            ) { measurables, childConstraints ->
-                                val spacingPx = 8.dp.roundToPx()
-                                val totalSpacing = spacingPx * (measurables.size - 1)
-
-                                // Ask for the natural width without measuring, so we can tell
-                                // whether the translated labels still fit side by side.
-                                val totalNaturalWidth = measurables.sumOf { measurable ->
-                                    measurable.maxIntrinsicWidth(Constraints.Infinity)
-                                } + totalSpacing
-
-                                val fits = totalNaturalWidth <= containerWidthPx && containerWidthPx > 0
-
-                                val placeables = if (fits) {
-                                    val availableSpace = containerWidthPx - totalSpacing
-                                    val equalWidth = (availableSpace / measurables.size).coerceAtLeast(0)
-                                    measurables.map { measurable ->
-                                        measurable.measure(
-                                            childConstraints.copy(
-                                                minWidth = equalWidth,
-                                                maxWidth = equalWidth
-                                            )
-                                        )
-                                    }
-                                } else {
-                                    measurables.map { measurable ->
-                                        measurable.measure(
-                                            childConstraints.copy(
-                                                minWidth = 0,
-                                                maxWidth = Constraints.Infinity
-                                            )
-                                        )
-                                    }
-                                }
-
-                                val layoutWidth = if (fits) containerWidthPx else totalNaturalWidth
-                                val height = placeables.maxOfOrNull { it.height } ?: 0
-
-                                layout(layoutWidth, height) {
-                                    var xPosition = 0
-                                    placeables.forEach { placeable ->
-                                        placeable.placeRelative(x = xPosition, y = 0)
-                                        xPosition += placeable.width + spacingPx
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (localReorderableSongs.isEmpty()) {
-                    Box(Modifier
-                        .fillMaxSize()
-                        .weight(1f), Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(Icons.Filled.MusicOff, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Spacer(Modifier.height(8.dp))
-                            Text(playlistEmptyTitle, style = MaterialTheme.typography.titleMedium)
-                            val emptyMessage = when {
-                                isFolderPlaylist -> playlistEmptyFolder
-                                isSmartPlaylist -> stringResource(R.string.presentation_batch_b_playlist_empty_smart_body)
-                                else -> playlistEmptyAddHint
-                            }
-                            Text(emptyMessage, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                } else {
+                run {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -747,18 +402,7 @@ fun PlaylistDetailScreen(
                     ) {
                         LazyColumn(
                             state = listState,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clip(
-                                    AbsoluteSmoothCornerShape(
-                                        cornerRadiusTR = 32.dp,
-                                        smoothnessAsPercentTR = 60,
-                                        cornerRadiusTL = 32.dp,
-                                        smoothnessAsPercentTL = 60,
-                                    )
-                                )
-                                .background(color = MaterialTheme.colorScheme.surfaceContainerHigh),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxSize(),
                             contentPadding = run {
                                 val scrollbarEnd = animatedScrollbarInset(
                                     LocalShowScrollbar.current && (listState.canScrollForward || listState.canScrollBackward),
@@ -766,12 +410,156 @@ fun PlaylistDetailScreen(
                                     0.dp
                                 )
                                 PaddingValues(
-                                    top = 12.dp,
                                     bottom = MiniPlayerHeight + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp,
                                     end = scrollbarEnd
                                 )
                             }
                         ) {
+                            item(key = "header", contentType = "header") {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 20.dp)
+                                        .padding(bottom = 8.dp)
+                                ) {
+                                    if (hasRoomForCover) {
+                                        PlaylistHeaderCover(
+                                            playlist = currentPlaylist,
+                                            songs = coverSongs,
+                                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                                        )
+                                    }
+                                    Text(
+                                        modifier = Modifier.padding(top = 20.dp),
+                                        text = currentPlaylist.name,
+                                        style = MaterialTheme.typography.headlineMedium,
+                                        fontFamily = RoundedSans,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    val summary = stringResource(
+                                        R.string.presentation_batch_f_status_bullet_step,
+                                        formatSongCount(songsInPlaylist.size),
+                                        formatTotalDuration(songsInPlaylist)
+                                    )
+                                    Text(
+                                        text = if (isDownloading) {
+                                            summary + " • " + stringResource(
+                                                R.string.playlist_download_progress,
+                                                downloadedCount,
+                                                cloudUris.size
+                                            )
+                                        } else {
+                                            summary
+                                        },
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        // Pulls the first icon's glyph onto the text's left edge.
+                                        Row(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .offset(x = (-12).dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            if (isRemoveModeEnabled || isReorderModeEnabled) {
+                                                TextButton(
+                                                    onClick = {
+                                                        isRemoveModeEnabled = false
+                                                        isReorderModeEnabled = false
+                                                    }
+                                                ) {
+                                                    Text(stringResource(R.string.action_done))
+                                                }
+                                            } else {
+                                                if (cloudSongsInPlaylist.isNotEmpty()) {
+                                                    PlaylistDownloadButton(
+                                                        downloaded = downloadedCount,
+                                                        total = cloudUris.size,
+                                                        isDownloading = isDownloading,
+                                                        onDownload = {
+                                                            cloudDownloadsViewModel.downloadSelected(cloudSongsInPlaylist)
+                                                        },
+                                                        onCancel = {
+                                                            cloudDownloadsViewModel.removeSongs(cloudSongsInPlaylist, onlyActive = true)
+                                                        },
+                                                        onRemove = { showRemoveDownloadsConfirmation = true }
+                                                    )
+                                                }
+                                                if (isEditablePlaylist) {
+                                                    IconButton(onClick = { showAddSongsSheet = true }) {
+                                                        Icon(Icons.Rounded.Add, addSongsCd)
+                                                    }
+                                                }
+                                                IconButton(onClick = { playerViewModel.showSortingSheet() }) {
+                                                    Icon(Icons.AutoMirrored.Rounded.Sort, sortSongsLabel)
+                                                }
+                                                if (!isFolderPlaylist) {
+                                                    IconButton(onClick = { showPlaylistOptionsSheet = true }) {
+                                                        Icon(Icons.Filled.MoreVert, moreOptionsLabel)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        IconButton(
+                                            enabled = localReorderableSongs.isNotEmpty(),
+                                            onClick = {
+                                                playerViewModel.playSongsShuffled(
+                                                    songsToPlay = localReorderableSongs,
+                                                    queueName = currentPlaylist.name,
+                                                    playlistId = currentPlaylist.id,
+                                                    startAtZero = true,
+                                                )
+                                            }
+                                        ) {
+                                            Icon(Icons.Rounded.Shuffle, shuffleLabel)
+                                        }
+                                        Spacer(Modifier.width(8.dp))
+                                        FilledIconButton(
+                                            modifier = Modifier.size(56.dp),
+                                            enabled = localReorderableSongs.isNotEmpty(),
+                                            onClick = {
+                                                playerViewModel.playSongs(
+                                                    localReorderableSongs,
+                                                    localReorderableSongs.first(),
+                                                    currentPlaylist.name,
+                                                    currentPlaylist.id,
+                                                )
+                                                if (playerStableState.isShuffleEnabled) playerViewModel.toggleShuffle()
+                                            }
+                                        ) {
+                                            Icon(Icons.Rounded.PlayArrow, playItLabel, Modifier.size(32.dp))
+                                        }
+                                    }
+                                }
+                            }
+                            if (localReorderableSongs.isEmpty()) {
+                                item(key = "empty", contentType = "empty") {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(24.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Icon(Icons.Filled.MusicOff, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Spacer(Modifier.height(8.dp))
+                                        Text(playlistEmptyTitle, style = MaterialTheme.typography.titleMedium)
+                                        val emptyMessage = when {
+                                            isFolderPlaylist -> playlistEmptyFolder
+                                            isSmartPlaylist -> stringResource(R.string.presentation_batch_b_playlist_empty_smart_body)
+                                            else -> playlistEmptyAddHint
+                                        }
+                                        Text(emptyMessage, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
                             items(
                                 localReorderableEntries,
                                 key = { it.index },
@@ -825,6 +613,7 @@ fun PlaylistDetailScreen(
                                             }
                                         },
                                         isFromPlaylist = true,
+                                        isFlat = true,
                                         isReorderModeEnabled = isReorderModeEnabled,
                                         isDragHandleVisible = isReorderModeEnabled && isEditablePlaylist,
                                         isRemoveButtonVisible = isRemoveModeEnabled && isEditablePlaylist,
@@ -926,7 +715,11 @@ fun PlaylistDetailScreen(
                     }
                 }
                 // One segmented group: 4dp apart, only the group's outer corners round.
-                val optionCount = if (cloudSongsInPlaylist.isNotEmpty()) 5 else 4
+                val optionCount = 4 +
+                    (if (cloudSongsInPlaylist.isNotEmpty()) 1 else 0) +
+                    (if (isEditablePlaylist) 2 else 0) +
+                    (if (downloadedCount > 0) 1 else 0)
+                var optionIndex = 0
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -936,16 +729,38 @@ fun PlaylistDetailScreen(
                     PlaylistActionItem(
                         icon = painterResource(R.drawable.rounded_edit_24),
                         label = editPlaylistLabel,
-                        shape = getSegmentedItemShape(0, optionCount),
+                        shape = getSegmentedItemShape(optionIndex++, optionCount),
                         onClick = {
                             showPlaylistOptionsSheet = false
                             showEditPlaylistDialog = true
                         }
                     )
+                    if (isEditablePlaylist) {
+                        PlaylistActionItem(
+                            icon = rememberVectorPainter(Icons.Default.RemoveCircleOutline),
+                            label = removeSongsCd,
+                            shape = getSegmentedItemShape(optionIndex++, optionCount),
+                            onClick = {
+                                showPlaylistOptionsSheet = false
+                                isReorderModeEnabled = false
+                                isRemoveModeEnabled = true
+                            }
+                        )
+                        PlaylistActionItem(
+                            icon = painterResource(R.drawable.drag_order_icon),
+                            label = reorderSongsCd,
+                            shape = getSegmentedItemShape(optionIndex++, optionCount),
+                            onClick = {
+                                showPlaylistOptionsSheet = false
+                                isRemoveModeEnabled = false
+                                isReorderModeEnabled = true
+                            }
+                        )
+                    }
                     PlaylistActionItem(
                         icon = painterResource(R.drawable.rounded_delete_24),
                         label = deletePlaylistLabel,
-                        shape = getSegmentedItemShape(1, optionCount),
+                        shape = getSegmentedItemShape(optionIndex++, optionCount),
                         onClick = {
                             showPlaylistOptionsSheet = false
                             showDeleteConfirmation = true
@@ -954,7 +769,7 @@ fun PlaylistDetailScreen(
                     PlaylistActionItem(
                         icon = painterResource(R.drawable.outline_graph_1_24),
                         label = setDefaultTransitionLabel,
-                        shape = getSegmentedItemShape(2, optionCount),
+                        shape = getSegmentedItemShape(optionIndex++, optionCount),
                         onClick = {
                             showPlaylistOptionsSheet = false
                             navController.navigateSafely(Screen.EditTransition.createRoute(playlistId))
@@ -964,7 +779,7 @@ fun PlaylistDetailScreen(
                         PlaylistActionItem(
                             icon = rememberVectorPainter(Icons.Rounded.CloudDownload),
                             label = downloadPlaylistLabel,
-                            shape = getSegmentedItemShape(3, optionCount),
+                            shape = getSegmentedItemShape(optionIndex++, optionCount),
                             onClick = {
                                 showPlaylistOptionsSheet = false
                                 cloudDownloadsViewModel.downloadSelected(cloudSongsInPlaylist)
@@ -978,6 +793,17 @@ fun PlaylistDetailScreen(
                                     Toast.LENGTH_SHORT,
                                 ).show()
                             },
+                        )
+                    }
+                    if (downloadedCount > 0) {
+                        PlaylistActionItem(
+                            icon = painterResource(R.drawable.rounded_delete_24),
+                            label = stringResource(R.string.playlist_remove_downloads),
+                            shape = getSegmentedItemShape(optionIndex++, optionCount),
+                            onClick = {
+                                showPlaylistOptionsSheet = false
+                                showRemoveDownloadsConfirmation = true
+                            }
                         )
                     }
                     PlaylistActionItem(
@@ -1033,6 +859,26 @@ fun PlaylistDetailScreen(
                     coverShapeDetail4 = d4
                 )
                 showEditPlaylistDialog = false
+            }
+        )
+    }
+    if (showRemoveDownloadsConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showRemoveDownloadsConfirmation = false },
+            title = { Text(stringResource(R.string.playlist_remove_downloads)) },
+            text = { Text(stringResource(R.string.playlist_remove_downloads_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        cloudDownloadsViewModel.removeSongs(cloudSongsInPlaylist, onlyActive = false)
+                        showRemoveDownloadsConfirmation = false
+                    }
+                ) { Text(stringResource(R.string.delete_action)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRemoveDownloadsConfirmation = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
             }
         )
     }
@@ -1221,6 +1067,91 @@ fun PlaylistDetailScreen(
     }
 }
 
+
+/** Download, then a progress ring that cancels, then a check that removes. */
+@Composable
+private fun PlaylistDownloadButton(
+    downloaded: Int,
+    total: Int,
+    isDownloading: Boolean,
+    onDownload: () -> Unit,
+    onCancel: () -> Unit,
+    onRemove: () -> Unit
+) {
+    val isDone = downloaded == total
+    IconButton(
+        onClick = when {
+            isDownloading -> onCancel
+            isDone -> onRemove
+            else -> onDownload
+        }
+    ) {
+        when {
+            isDownloading -> Box(contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(
+                    progress = { downloaded.toFloat() / total },
+                    modifier = Modifier.size(28.dp),
+                    strokeWidth = 3.dp
+                )
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = stringResource(R.string.playlist_cancel_download),
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            isDone -> Icon(
+                imageVector = Icons.Rounded.DownloadDone,
+                contentDescription = stringResource(R.string.playlist_remove_downloads),
+                tint = MaterialTheme.colorScheme.primary
+            )
+            else -> Icon(
+                imageVector = Icons.Rounded.CloudDownload,
+                contentDescription = stringResource(R.string.cloud_playlist_download)
+            )
+        }
+    }
+}
+
+/** A square cover: the chosen one, else a mosaic of the first albums. */
+@Composable
+private fun PlaylistHeaderCover(
+    playlist: Playlist,
+    songs: ImmutableList<Song>,
+    modifier: Modifier = Modifier
+) {
+    val size = 200.dp
+    val isCustomized = playlist.coverShapeType != null ||
+        playlist.coverColorArgb != null ||
+        playlist.coverIconName != null
+    if (isCustomized) {
+        PlaylistCover(playlist = playlist, playlistSongs = songs, modifier = modifier, size = size)
+        return
+    }
+    val arts = songs.mapNotNull { it.albumArtUriString }.distinct()
+    val shown = playlist.coverImageUri?.let { listOf(it) }
+        ?: if (arts.size >= 4) arts else listOf(arts.firstOrNull())
+    Column(
+        modifier = modifier
+            .size(size)
+            .clip(RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+    ) {
+        shown.chunked(2).forEach { pair ->
+            Row(Modifier.weight(1f)) {
+                pair.forEach { art ->
+                    SmartImage(
+                        model = art,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun PlaylistActionItem(
