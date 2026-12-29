@@ -8,4 +8,14 @@
     <string name="action_start_radio">Start radio</string>
     <string name="radio_unavailable">No similar songs found on the server</string>
     <string name="radio_queue_name">Radio · %1$s</string>
+    <string name="home_greeting_morning">Good morning</string>
+    <string name="home_greeting_afternoon">Good afternoon</string>
+    <string name="home_greeting_evening">Good evening</string>
+    <string name="home_section_for_you">Made for you</string>
+    <string name="home_section_your_playlists">Your playlists</string>
+    <string name="home_see_all">See all</string>
+    <plurals name="home_song_count">
+        <item quantity="one">%d song</item>
+        <item quantity="other">%d songs</item>
+    </plurals>
 </resources>
