@@ -1,10 +1,11 @@
 package com.lostf1sh.pixelplayeross.presentation.components
 
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
@@ -21,7 +22,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -33,7 +33,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -48,7 +47,6 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DragIndicator
 import androidx.compose.material.icons.rounded.MoreVert
@@ -65,34 +63,22 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FloatingToolbarDefaults
-import androidx.compose.material3.FloatingToolbarExitDirection
-import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MediumExtendedFloatingActionButton
-import androidx.compose.material3.MediumFloatingActionButton
-import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.LibraryAdd
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -110,10 +96,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -145,10 +129,8 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import com.lostf1sh.pixelplayeross.R
 import com.lostf1sh.pixelplayeross.data.model.Song
-import com.lostf1sh.pixelplayeross.presentation.components.AutoScrollingText
 import com.lostf1sh.pixelplayeross.presentation.components.SmartImage
 import com.lostf1sh.pixelplayeross.presentation.components.subcomps.PlayingEqIcon
-import com.lostf1sh.pixelplayeross.presentation.components.player.AnimatedPlaybackControls
 import com.lostf1sh.pixelplayeross.presentation.components.player.PlaybackSpeedBottomSheet
 import com.lostf1sh.pixelplayeross.presentation.viewmodel.PlayerUiState
 import com.lostf1sh.pixelplayeross.presentation.viewmodel.PlayerViewModel
@@ -163,34 +145,23 @@ import com.lostf1sh.pixelplayeross.utils.PlaybackSpeedUtils
 import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
-import kotlin.math.roundToInt
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material3.Button
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.lostf1sh.pixelplayeross.presentation.components.scoped.QueueItemDismissGestureHandler
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.zIndex
 import coil.size.Size
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -492,11 +463,11 @@ fun QueueBottomSheet(
             val firstVisible = listState.firstVisibleItemIndex
             val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
             
-            if (currentSongDisplayIndex !in firstVisible..lastVisible) {
+            if (currentSongDisplayIndex + 2 !in firstVisible..lastVisible) {
                 if (isFirstScrollByCurrentSongId || Math.abs(currentSongDisplayIndex - firstVisible) > 20) {
-                    listState.scrollToItem(currentSongDisplayIndex)
+                    listState.scrollToItem(currentSongDisplayIndex + 1)
                 } else {
-                    listState.animateScrollToItem(currentSongDisplayIndex)
+                    listState.animateScrollToItem(currentSongDisplayIndex + 1)
                 }
             }
             isFirstScrollByCurrentSongId = false
@@ -567,30 +538,6 @@ fun QueueBottomSheet(
     fun activeKeyAt(index: Int): Long =
         activeKeys?.getOrNull(index) ?: (queueIndexOffset + index).toLong()
 
-    val useLightweightQueueListShape by remember {
-        derivedStateOf {
-            listState.isScrollInProgress ||
-                draggingSheetFromList ||
-                isReordering ||
-                reorderHandleInUse
-        }
-    }
-    val queueListShape = remember(useLightweightQueueListShape) {
-        if (useLightweightQueueListShape) {
-            RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
-        } else {
-            AbsoluteSmoothCornerShape(
-                cornerRadiusTR = 26.dp,
-                smoothnessAsPercentTR = 60,
-                cornerRadiusTL = 26.dp,
-                smoothnessAsPercentTL = 60,
-                cornerRadiusBR = 0.dp,
-                smoothnessAsPercentBR = 60,
-                cornerRadiusBL = 0.dp,
-                smoothnessAsPercentBL = 60
-            )
-        }
-    }
 
     fun finalizeListDrag(velocity: Float = 0f) {
         if (draggingSheetFromList) {
@@ -719,8 +666,8 @@ fun QueueBottomSheet(
             }
         },
         shape = shape,
-        tonalElevation = tonalElevation,
-        color = colors.surfaceContainer,
+        tonalElevation = 0.dp,
+        color = colors.background,
     ) {
         Box(
             modifier = Modifier.fillMaxSize()
@@ -730,22 +677,18 @@ fun QueueBottomSheet(
                     .asPaddingValues()
                     .calculateTopPadding() + 10.dp
 
-                QueueHeaderSection(
-                    isPlaying = isPlaying,
+                QueueHeader(
                     queueSourceName = currentQueueSourceName,
                     queueCount = displaySongCount,
                     topPadding = headerTopPadding,
-                    onPrevious = { viewModel.previousSong() },
-                    onPlayPause = { viewModel.playPause() },
-                    onNext = { viewModel.nextSong() },
                     onLocateCurrentSong = {
                         if (currentSongDisplayIndex in 0..<displaySongCount) {
                             queueCoroutineScope.launch {
                                 val firstVisible = listState.firstVisibleItemIndex
                                 if (abs(currentSongDisplayIndex - firstVisible) > 20) {
-                                    listState.scrollToItem(currentSongDisplayIndex)
+                                    listState.scrollToItem(currentSongDisplayIndex + 1)
                                 } else {
-                                    listState.animateScrollToItem(currentSongDisplayIndex)
+                                    listState.animateScrollToItem(currentSongDisplayIndex + 1)
                                 }
                             }
                         }
@@ -773,41 +716,9 @@ fun QueueBottomSheet(
                             .weight(1f)
                             .fillMaxWidth()
                     ) {
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clip(shape = queueListShape)
-                                .background(
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    shape = queueListShape
-                                )
-                                .then(
-                                    if (isReordering || reorderHandleInUse) {
-                                        Modifier
-                                    } else {
-                                        Modifier.nestedScroll(listDragConnection)
-                                    }
-                                ),
-                            userScrollEnabled = !(isReordering || reorderHandleInUse),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            contentPadding = PaddingValues(
-                                start = 0.dp,
-                                end = animatedScrollbarInset(LocalShowScrollbar.current && (listState.canScrollForward || listState.canScrollBackward), 26.dp, 0.dp),
-                                bottom = MiniPlayerHeight + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 32.dp
-                            )
-                        ) {
-                            item("queue_top_spacer") {
-                                Spacer(modifier = Modifier.height(6.dp))
-                            }
-
-                            items(
-                                count = displaySongCount,
-                                key = { index -> activeKeyAt(index) },
-                                contentType = { "queue_song" }
-                            ) { index ->
+                        val queueRow: @Composable LazyItemScope.(Int) -> Unit = queueRow@{ index ->
                                 val queueIndex = activeQueueIndexAt(index)
-                                if (queueIndex !in activeSongSource.indices) return@items
+                                if (queueIndex !in activeSongSource.indices) return@queueRow
                                 val itemStableKey = activeKeyAt(index)
                                 val song = activeSongSource[queueIndex]
                                 val canReorder = index > currentSongDisplayIndex
@@ -859,6 +770,7 @@ fun QueueBottomSheet(
                                         swipeStateIdentity = itemStableKey,
                                         onDismissSong = { onRemoveSong(song.id) },
                                         isFromPlaylist = true,
+                                        flat = true,
                                         onMoreOptionsClick = { onSongInfoClick(song) },
                                         dragHandle = {
                                             IconButton(
@@ -894,6 +806,51 @@ fun QueueBottomSheet(
                                         }
                                     )
                                 }
+                        }
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(
+                                    if (isReordering || reorderHandleInUse) {
+                                        Modifier
+                                    } else {
+                                        Modifier.nestedScroll(listDragConnection)
+                                    }
+                                ),
+                            userScrollEnabled = !(isReordering || reorderHandleInUse),
+                            contentPadding = PaddingValues(
+                                start = 0.dp,
+                                end = animatedScrollbarInset(LocalShowScrollbar.current && (listState.canScrollForward || listState.canScrollBackward), 26.dp, 0.dp),
+                                bottom = MiniPlayerHeight + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 32.dp
+                            )
+                        ) {
+                            item("queue_top_spacer") {
+                                Spacer(modifier = Modifier.height(6.dp))
+                            }
+
+                            val rows = { start: Int, count: Int ->
+                                items(
+                                    count = count,
+                                    key = { activeKeyAt(start + it) },
+                                    contentType = { "queue_song" }
+                                ) { queueRow(start + it) }
+                            }
+                            val current = currentSongDisplayIndex
+                            if (current in 0 until displaySongCount) {
+                                rows(0, current)
+                                item("queue_label_now") {
+                                    QueueSectionLabel(stringResource(R.string.presentation_batch_e_now_playing))
+                                }
+                                rows(current, 1)
+                                if (current + 1 < displaySongCount) {
+                                    item("queue_label_next") {
+                                        QueueSectionLabel(stringResource(R.string.presentation_batch_e_next_up))
+                                    }
+                                    rows(current + 1, displaySongCount - current - 1)
+                                }
+                            } else {
+                                rows(0, displaySongCount)
                             }
                         }
 
@@ -904,7 +861,7 @@ fun QueueBottomSheet(
                                 .padding(
                                     top = 24.dp,
                                     end = 14.dp,
-                                    bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 14.dp
+                                    bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 78.dp
                                 )
                         )
                     }
@@ -914,71 +871,31 @@ fun QueueBottomSheet(
             Box(
                 modifier = Modifier.fillMaxSize()
             ) {
-                val fabSpacing = 16.dp
-                val menuSpacing = 20.dp
-                val fabRotation by animateFloatAsState(
-                    targetValue = if (isFabExpanded) 45f else 0f,
-                    label = "fabRotation"
-                )
-
                 val navigationBarHeight = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-                Row(
+                val isTimerActiveDerived = remember {
+                    derivedStateOf { activeTimerValueDisplay.value != null }
+                }
+                val isSpeedModifiedDerived = remember {
+                    derivedStateOf { !PlaybackSpeedUtils.isNormal(playbackSpeed.value) }
+                }
+QueueBottomBar(
+                    isShuffleOn = isShuffleOn,
+                    repeatMode = repeatMode,
+                    isTimerActive = isTimerActiveDerived,
+                    isSpeedModified = isSpeedModifiedDerived,
+                    onToggleShuffle = onToggleShuffle,
+                    onToggleRepeat = onToggleRepeat,
+                    onTimerClick = { showTimerOptions = true },
+                    onSpeedClick = { showSpeedSheet = true },
+                    onMoreClick = { isFabExpanded = true },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = fabSpacing + navigationBarHeight)
-                        .height(70.dp)
-                        .then(directSheetDragModifier),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val isTimerActiveDerived = remember {
-                        derivedStateOf { activeTimerValueDisplay.value != null }
-                    }
-                    val isSpeedModifiedDerived = remember {
-                        derivedStateOf { !PlaybackSpeedUtils.isNormal(playbackSpeed.value) }
-                    }
-                    QueueControlsToolbar(
-                        isShuffleOn = isShuffleOn,
-                        repeatMode = repeatMode,
-                        isTimerActive = isTimerActiveDerived,
-                        isSpeedModified = isSpeedModifiedDerived,
-                        onToggleShuffle = onToggleShuffle,
-                        onToggleRepeat = onToggleRepeat,
-                        onTimerClick = { showTimerOptions = true },
-                        onSpeedClick = { showSpeedSheet = true },
-                        // Measured after the FAB, so on narrow windows the toolbar gets the
-                        // width that is left and the FAB keeps its square shape.
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-
-                    Spacer(modifier = Modifier.width(4.dp))
-
-                    MediumFloatingActionButton(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .aspectRatio(1f),
-                        onClick = { isFabExpanded = !isFabExpanded },
-                        shape = AbsoluteSmoothCornerShape(
-                            cornerRadiusTR = 50.dp,
-                            smoothnessAsPercentTR = 60,
-                            cornerRadiusTL = 8.dp,
-                            smoothnessAsPercentTL = 60,
-                            cornerRadiusBR = 50.dp,
-                            smoothnessAsPercentBR = 60,
-                            cornerRadiusBL = 8.dp,
-                            smoothnessAsPercentBL = 60
-                        ),
-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                        elevation = FloatingActionButtonDefaults.elevation(0.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.MoreHoriz,
-                            contentDescription = stringResource(R.string.presentation_batch_e_cd_queue_actions),
-                        )
-                    }
-                }
+                        .fillMaxWidth()
+                        .background(colors.background)
+                        .then(directSheetDragModifier)
+                        .padding(bottom = navigationBarHeight)
+                )
 
                 AnimatedVisibility(
                     visible = isFabExpanded,
@@ -1001,67 +918,36 @@ fun QueueBottomSheet(
 
                 AnimatedVisibility(
                     visible = isFabExpanded,
-                    enter = fadeIn() + slideInVertically(initialOffsetY = { it / 3 }),
-                    exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 3 }),
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
+                    exit = fadeOut() + slideOutVertically(targetOffsetY = { it }),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                brush = Brush.verticalGradient(
-                                    listOf(
-                                        Color.Transparent,
-                                        MaterialTheme.colorScheme.surfaceContainerLowest
-                                    )
-                                )
-                            )
-                            .clickable {
-                                isFabExpanded = !isFabExpanded
-                            }
-                            .zIndex(30f),
-                        contentAlignment = Alignment.BottomCenter
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+                        color = colors.surfaceContainerHigh
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .wrapContentWidth(Alignment.CenterHorizontally)
-                                .padding(bottom = fabSpacing + menuSpacing),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
+                        Column(modifier = Modifier.padding(top = 8.dp, bottom = navigationBarHeight + 8.dp)) {
                             if (currentSongDisplayIndex >= 0 && currentSongDisplayIndex < displaySongCount) {
-                                QueueToolbarMenuButton(
+                                QueueMenuRow(
                                     text = stringResource(R.string.presentation_batch_e_action_locate_current_song),
                                     icon = Icons.Rounded.MyLocation,
-                                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                                     onClick = {
                                         isFabExpanded = false
                                         queueCoroutineScope.launch {
                                             val firstVisible = listState.firstVisibleItemIndex
-                                            if (Math.abs(currentSongDisplayIndex - firstVisible) > 20) {
-                                                listState.scrollToItem(currentSongDisplayIndex)
+                                            if (abs(currentSongDisplayIndex - firstVisible) > 20) {
+                                                listState.scrollToItem(currentSongDisplayIndex + 1)
                                             } else {
-                                                listState.animateScrollToItem(currentSongDisplayIndex)
+                                                listState.animateScrollToItem(currentSongDisplayIndex + 1)
                                             }
                                         }
                                     }
                                 )
                             }
-                            QueueToolbarMenuButton(
-                                text = stringResource(R.string.presentation_batch_e_action_clear_queue),
-                                icon = Icons.Filled.ClearAll,
-                                containerColor = MaterialTheme.colorScheme.errorContainer,
-                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                                onClick = {
-                                    isFabExpanded = false
-                                    showClearQueueDialog = true
-                                }
-                            )
-                            QueueToolbarMenuButton(
+                            QueueMenuRow(
                                 text = stringResource(R.string.presentation_batch_e_action_save_as_playlist),
                                 icon = Icons.Filled.LibraryAdd,
-                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                 onClick = {
                                     isFabExpanded = false
                                     val res = context.resources
@@ -1088,6 +974,15 @@ fun QueueBottomSheet(
                                             )
                                         }
                                     }
+                                }
+                            )
+                            QueueMenuRow(
+                                text = stringResource(R.string.presentation_batch_e_action_clear_queue),
+                                icon = Icons.Filled.ClearAll,
+                                color = colors.error,
+                                onClick = {
+                                    isFabExpanded = false
+                                    showClearQueueDialog = true
                                 }
                             )
                         }
@@ -1202,122 +1097,45 @@ fun QueueBottomSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun QueueToolbarMenuButton(
-    text: String,
-    icon: ImageVector,
-    containerColor: Color,
-    contentColor: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val haptic = LocalHapticFeedback.current
-
-    Surface(
-        modifier = modifier
-            .widthIn(min = 184.dp, max = 260.dp)
-            .heightIn(min = 48.dp)
-            .wrapContentWidth()
-            .clickable(
-                indication = null,
-                interactionSource = remember { MutableInteractionSource() }
-            ) {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onClick()
-            },
-        shape = RoundedCornerShape(18.dp),
-        color = containerColor,
-        tonalElevation = 8.dp,
-        shadowElevation = 8.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = text,
-                tint = contentColor
-            )
-            Text(
-                text = text,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = contentColor
-            )
-        }
-    }
-}
-
-@Composable
-private fun QueueHeaderSection(
-    isPlaying: Boolean,
+private fun QueueHeader(
     queueSourceName: String,
     queueCount: Int,
     topPadding: Dp,
-    onPrevious: () -> Unit,
-    onPlayPause: () -> Unit,
-    onNext: () -> Unit,
-    colorScheme: ColorScheme? = null,
-    onLocateCurrentSong: () -> Unit = {},
+    onLocateCurrentSong: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
+    val view = LocalView.current
+    val appHapticsConfig = LocalAppHapticsConfig.current
+    val count = if (queueCount <= 0) {
+        stringResource(R.string.presentation_batch_e_queue_subtitle_empty)
+    } else {
+        pluralStringResource(
+            R.plurals.presentation_batch_e_queue_tracks_lined_up,
+            queueCount,
+            queueCount
+        )
+    }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = topPadding, bottom = 12.dp)
+            .padding(top = topPadding, bottom = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             modifier = Modifier
-                .align(Alignment.CenterHorizontally)
                 .padding(top = 2.dp, bottom = 14.dp)
                 .width(42.dp)
                 .height(4.dp)
                 .clip(CircleShape)
                 .background(colors.onSurface.copy(alpha = 0.14f))
         )
-
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            QueueHeader(
-                queueSourceName = queueSourceName,
-                queueCount = queueCount,
-                modifier = Modifier.fillMaxWidth(),
-                onLocateCurrentSong = onLocateCurrentSong
-            )
-        }
-    }
-}
-
-@Composable
-private fun QueueHeader(
-    queueSourceName: String,
-    queueCount: Int,
-    modifier: Modifier = Modifier,
-    onLocateCurrentSong: () -> Unit = {}
-) {
-    val view = LocalView.current
-    val appHapticsConfig = LocalAppHapticsConfig.current
-
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.Top
-    ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                modifier = Modifier.clickable(
+                .clickable(
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() }
                 ) {
@@ -1327,74 +1145,65 @@ private fun QueueHeader(
                         HapticFeedbackConstantsCompat.GESTURE_START
                     )
                     onLocateCurrentSong()
-                },
-                text = stringResource(R.string.presentation_batch_e_next_up),
-                style = MaterialTheme.typography.headlineLarge.copy(
-                    fontFamily = RoundedSans,
-                    fontWeight = FontWeight.SemiBold
-                ),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = when {
-                    queueCount <= 0 -> stringResource(R.string.presentation_batch_e_queue_subtitle_empty)
-                    else -> pluralStringResource(
-                        R.plurals.presentation_batch_e_queue_tracks_lined_up,
-                        queueCount,
-                        queueCount
-                    )
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        QueueSourceBadge(
-            queueSourceName = queueSourceName,
-            modifier = Modifier.padding(top = 6.dp)
-        )
-    }
-}
-
-@Composable
-private fun QueueSourceBadge(
-    queueSourceName: String,
-    modifier: Modifier = Modifier
-) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        modifier = modifier.widthIn(max = 190.dp),
-        shape = CircleShape,
-        color = colors.surfaceContainerHighest.copy(alpha = 0.88f),
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                }
+                .padding(horizontal = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = colors.onSurfaceVariant
+            Text(
+                text = stringResource(R.string.presentation_batch_e_queue_screen_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = colors.onSurface
             )
             Text(
-                text = queueSourceName.ifBlank { stringResource(R.string.presentation_batch_e_queue_source_fallback) },
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                text = if (queueSourceName.isBlank()) count else "$queueSourceName · $count",
+                style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,
-                overflow = TextOverflow.Ellipsis,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
 }
 
-private val QueueToolbarButtonSize = 48.dp
-private val QueueToolbarMinEdgeMargin = 8.dp
+@Composable
+private fun QueueSectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp)
+    )
+}
 
 @Composable
-private fun QueueControlsToolbar(
+private fun QueueMenuRow(
+    text: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    color: Color = MaterialTheme.colorScheme.onSurface
+) {
+    val haptic = LocalHapticFeedback.current
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            }
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        Icon(imageVector = icon, contentDescription = null, tint = color)
+        Text(text = text, style = MaterialTheme.typography.bodyLarge, color = color)
+    }
+}
+
+@Composable
+private fun QueueBottomBar(
     isShuffleOn: Boolean,
     repeatMode: Int,
     isTimerActive: androidx.compose.runtime.State<Boolean>,
@@ -1403,91 +1212,60 @@ private fun QueueControlsToolbar(
     onToggleRepeat: () -> Unit,
     onTimerClick: () -> Unit,
     onSpeedClick: () -> Unit,
+    onMoreClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val activeColors = IconButtonDefaults.filledIconButtonColors(
-        containerColor = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary
-    )
-    val inactiveColors = IconButtonDefaults.filledTonalIconButtonColors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-    )
+    val colors = MaterialTheme.colorScheme
 
-    Surface(
-        modifier = modifier.fillMaxHeight(),
-        shape = AbsoluteSmoothCornerShape(
-            cornerRadiusTR = 8.dp,
-            smoothnessAsPercentTR = 60,
-            cornerRadiusTL = 50.dp,
-            smoothnessAsPercentTL = 60,
-            cornerRadiusBR = 8.dp,
-            smoothnessAsPercentBR = 60,
-            cornerRadiusBL = 50.dp,
-            smoothnessAsPercentBL = 60
-        ),
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        shadowElevation = 0.dp
-    ) {
-        BoxWithConstraints(propagateMinConstraints = true) {
-            // The full spacing needs 252 dp. On 320 dp phones, large display sizes and split
-            // screen the gaps and the side padding shrink evenly, so the buttons keep their size
-            // and the row stays clear of the screen edges.
-            val gap = ((maxWidth - QueueToolbarMinEdgeMargin * 2 - QueueToolbarButtonSize * 4) / 5)
-                .coerceIn(0.dp, 12.dp)
-            Row(
-                modifier = Modifier.padding(horizontal = gap, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                FilledTonalIconButton(
-                    onClick = onToggleShuffle,
-                    colors = if (isShuffleOn) activeColors else inactiveColors,
-                    modifier = Modifier.size(QueueToolbarButtonSize)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Shuffle,
-                        contentDescription = stringResource(R.string.presentation_batch_e_cd_toggle_shuffle),
-                    )
-                }
-                Spacer(modifier = Modifier.width(gap))
-                FilledTonalIconButton(
-                    onClick = onToggleRepeat,
-                    colors = if (repeatMode != Player.REPEAT_MODE_OFF) activeColors else inactiveColors,
-                    modifier = Modifier.size(QueueToolbarButtonSize)
-                ) {
-                    val repeatIcon = when (repeatMode) {
-                        Player.REPEAT_MODE_ONE -> Icons.Rounded.RepeatOne
-                        else -> Icons.Rounded.Repeat
-                    }
-                    Icon(
-                        imageVector = repeatIcon,
-                        contentDescription = stringResource(R.string.presentation_batch_e_cd_toggle_repeat),
-                    )
-                }
-                Spacer(modifier = Modifier.width(gap))
-                FilledTonalIconButton(
-                    onClick = onTimerClick,
-                    colors = if (isTimerActive.value) activeColors else inactiveColors,
-                    modifier = Modifier.size(QueueToolbarButtonSize)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Timer,
-                        contentDescription = stringResource(R.string.presentation_batch_e_cd_sleep_timer),
-                    )
-                }
-                Spacer(modifier = Modifier.width(gap))
-                FilledTonalIconButton(
-                    onClick = onSpeedClick,
-                    colors = if (isSpeedModified.value) activeColors else inactiveColors,
-                    modifier = Modifier.size(QueueToolbarButtonSize)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Speed,
-                        contentDescription = stringResource(R.string.setcat_playback_speed),
-                    )
-                }
-            }
+    @Composable
+    fun BarButton(icon: ImageVector, description: String, active: Boolean, onClick: () -> Unit) {
+        IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
+            Icon(
+                imageVector = icon,
+                contentDescription = description,
+                tint = if (active) colors.primary else colors.onSurfaceVariant
+            )
+        }
+    }
+
+    Column(modifier = modifier) {
+        HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.5f))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            BarButton(
+                Icons.Rounded.Shuffle,
+                stringResource(R.string.presentation_batch_e_cd_toggle_shuffle),
+                isShuffleOn,
+                onToggleShuffle
+            )
+            BarButton(
+                if (repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                stringResource(R.string.presentation_batch_e_cd_toggle_repeat),
+                repeatMode != Player.REPEAT_MODE_OFF,
+                onToggleRepeat
+            )
+            BarButton(
+                Icons.Rounded.Timer,
+                stringResource(R.string.presentation_batch_e_cd_sleep_timer),
+                isTimerActive.value,
+                onTimerClick
+            )
+            BarButton(
+                Icons.Rounded.Speed,
+                stringResource(R.string.setcat_playback_speed),
+                isSpeedModified.value,
+                onSpeedClick
+            )
+            BarButton(
+                Icons.Rounded.MoreHoriz,
+                stringResource(R.string.presentation_batch_e_cd_queue_actions),
+                false,
+                onMoreClick
+            )
         }
     }
 }
@@ -1906,7 +1684,8 @@ fun QueuePlaylistSongItem(
     swipeStateIdentity: Long = 0L,
     onDismissSong: () -> Unit = {},
     isFromPlaylist: Boolean,
-    isFlat: Boolean = false
+    isFlat: Boolean = false,
+    flat: Boolean = false
 ) {
     val colors = MaterialTheme.colorScheme
 
@@ -1915,21 +1694,22 @@ fun QueuePlaylistSongItem(
         label = "cornerRadiusAnimation"
     )
 
-    val itemShape = RoundedCornerShape(cornerRadius)
+    val itemShape = if (flat) RectangleShape else RoundedCornerShape(cornerRadius)
 
     val albumCornerRadius by animateDpAsState(
-        targetValue = if (isCurrentSong && !isFlat) 60.dp else 8.dp,
+        targetValue = if (flat) 4.dp else if (isCurrentSong && !isFlat) 60.dp else 8.dp,
         label = "cornerRadiusAnimation"
     )
 
     val albumShape = RoundedCornerShape(albumCornerRadius)
 
     val elevation by animateDpAsState(
-        targetValue = if (isDragging) 4.dp else if (isFlat) 0.dp else 1.dp,
+        targetValue = if (isDragging) 4.dp else if (flat || isFlat) 0.dp else 1.dp,
         label = "elevationAnimation"
     )
 
     val backgroundColor = when {
+        flat -> colors.background
         !isFlat -> colors.surfaceContainerLowest
         isDragging -> colors.surfaceContainerHigh
         else -> Color.Transparent
@@ -2003,10 +1783,10 @@ fun QueuePlaylistSongItem(
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
-                    .padding(end = 12.dp)
+                    .padding(end = if (flat) 0.dp else 12.dp)
                     .height(surfaceHeightDp)
                     .width(revealWidthDp)
-                    .clip(CircleShape)
+                    .clip(if (flat) RectangleShape else CircleShape)
                     .background(dismissBackgroundColor),
                 contentAlignment = Alignment.CenterEnd
             ) {
@@ -2032,7 +1812,7 @@ fun QueuePlaylistSongItem(
                     val h = coordinates.size.height.toFloat()
                     if (h != surfaceHeightPx) surfaceHeightPx = h
                 }
-                .padding(horizontal = 12.dp)
+                .padding(horizontal = if (flat) 0.dp else 12.dp)
                 .clip(itemShape)
                 .clickable(
                     enabled = currentOffsetPx == 0f
@@ -2045,10 +1825,10 @@ fun QueuePlaylistSongItem(
             shadowElevation = elevation
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = if (isFlat) 8.dp else 16.dp),
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = if (flat || isFlat) 8.dp else 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                AnimatedVisibility(visible = isDragHandleVisible) {
+                AnimatedVisibility(visible = isDragHandleVisible && !flat) {
                     dragHandle()
                 }
 
@@ -2073,7 +1853,7 @@ fun QueuePlaylistSongItem(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val albumArtPadding by animateDpAsState(
-                        targetValue = if (isDragHandleVisible) 6.dp else 12.dp,
+                        targetValue = if (isDragHandleVisible && !flat) 6.dp else 12.dp,
                         label = "albumArtPadding"
                     )
                     Spacer(Modifier.width(albumArtPadding))
@@ -2123,7 +1903,18 @@ fun QueuePlaylistSongItem(
                         Spacer(Modifier.width(8.dp))
                     }
 
-                    if (isFromPlaylist) {
+                    if (flat) {
+                        IconButton(onClick = { onMoreOptionsClick(song) }) {
+                            Icon(
+                                imageVector = Icons.Rounded.MoreVert,
+                                contentDescription = stringResource(
+                                    R.string.presentation_batch_e_more_options_for_song,
+                                    song.title
+                                ),
+                                tint = colors.onSurfaceVariant
+                            )
+                        }
+                    } else if (isFromPlaylist) {
                         FilledIconButton(
                             onClick = { onMoreOptionsClick(song) },
                             colors = IconButtonDefaults.filledIconButtonColors(
@@ -2164,6 +1955,11 @@ fun QueuePlaylistSongItem(
                             )
                         }
                     }
+                }
+
+                // Flat rows carry the drag handle on the right, outside the swipe area.
+                if (flat && isDragHandleVisible) {
+                    dragHandle()
                 }
             }
         }
