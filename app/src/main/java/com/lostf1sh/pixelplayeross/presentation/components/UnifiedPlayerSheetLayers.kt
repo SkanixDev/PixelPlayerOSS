@@ -132,6 +132,14 @@ internal fun BoxScope.UnifiedPlayerMiniAndFullLayers(
                         onPrevious = { playerViewModel.previousSong() },
                         onNext = { playerViewModel.nextSong() },
                         canScroll = isMiniPlayerVisible && infrequentPlayerState.isPlaying,
+                        progressProvider = {
+                            val duration = infrequentPlayerState.totalDuration
+                            if (duration > 0L) {
+                                (currentPositionProvider().toFloat() / duration).coerceIn(0f, 1f)
+                            } else {
+                                0f
+                            }
+                        },
                         modifier = Modifier.fillMaxSize()
                     )
                 }

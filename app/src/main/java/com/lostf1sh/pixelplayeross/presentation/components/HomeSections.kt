@@ -24,7 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Icon
@@ -37,7 +36,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,9 +58,6 @@ fun Playlist.isMadeForYou(): Boolean =
 @Composable
 fun HomeHeader(
     onMenuClick: () -> Unit,
-    onStreamingClick: () -> Unit,
-    onChangelogClick: () -> Unit,
-    onSettingsClick: () -> Unit,
 ) {
     val greeting = remember {
         when (LocalTime.now().hour) {
@@ -93,21 +88,6 @@ fun HomeHeader(
                 .weight(1f)
                 .padding(start = 4.dp),
         )
-        IconButton(onClick = onStreamingClick) {
-            Icon(Icons.Rounded.Cloud, stringResource(R.string.presentation_batch_g_streaming_title))
-        }
-        IconButton(onClick = onChangelogClick) {
-            Icon(
-                painterResource(R.drawable.round_newspaper_24),
-                stringResource(R.string.presentation_batch_g_topbar_cd_changelog),
-            )
-        }
-        IconButton(onClick = onSettingsClick) {
-            Icon(
-                painterResource(R.drawable.rounded_settings_24),
-                stringResource(R.string.settings_top_bar_title),
-            )
-        }
     }
 }
 
