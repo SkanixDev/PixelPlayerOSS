@@ -1,6 +1,6 @@
 # Spécifications du fork
 
-Ordre de réalisation : radio → sync Spotify → playlists dynamiques → refonte graphique.
+Ordre de réalisation : radio → sync Spotify → refonte graphique → playlists dynamiques.
 La home se construit pendant la refonte, pour ne pas la dessiner deux fois.
 
 ## État au 29/12/2026
@@ -11,8 +11,8 @@ La home se construit pendant la refonte, pour ne pas la dessiner deux fois.
 | Sync Spotify | en service | voir « Suivi » en section 2 |
 | Weekly Jams / Exploration | en service (`listenbrainz-sync`) | — |
 | Pi géré depuis le dépôt | fait | — |
-| Playlists « ✦ » (découverte, thèmes) | prototype de découverte seulement | prochaine étape |
-| Refonte graphique et home | à faire | — |
+| Refonte graphique et home | **en cours** : première version de l'accueil | albums à redécouvrir, menu d'un titre, lecteur, mini-lecteur et barre du bas |
+| Playlists « ✦ » (découverte, thèmes) | prototype de découverte seulement | après la refonte |
 | Connect et jams | étudié, rien de codé | à placer dans l'ordre |
 
 ## Architecture
@@ -114,7 +114,36 @@ téléchargement.
 
 ---
 
-## 3. Playlists dynamiques
+## 3. Refonte graphique et nouvelle home
+
+**Problème.** L'interface actuelle est jugée trop lourde.
+
+**Principes**
+- La pochette apporte la couleur ; le reste est neutre et sombre.
+- Moins de conteneurs colorés, de cartes imbriquées et de gros arrondis.
+- Listes plus denses, typographie plus petite, une seule action principale par écran.
+- Animations courtes et discrètes.
+- Ergonomie conservée : 3 onglets, mini-lecteur, gestes actuels.
+
+**Home**
+1. Salutation selon l'heure, accès aux réglages.
+2. Grille 2×3 d'accès rapide (dernières playlists et albums).
+3. « Fait pour vous » : Weekly Jams et Exploration, puis les playlists « ✦ » quand elles existeront.
+4. « Écoutés récemment ».
+5. « Vos playlists ».
+6. Albums et artistes à redécouvrir.
+
+Disparaissent de la home : le collage de 400 dp et la carte statistiques (les statistiques
+restent accessibles ailleurs).
+
+**Méthode.** Maquettes de la home, du menu d'un titre et du lecteur validées avant le code.
+Puis jetons communs (espacements, formes, couleurs) et passage écran par écran.
+
+**À préciser** : captures des écrans qui gênent, et une ou deux apps dont le style plaît.
+
+---
+
+## 4. Playlists dynamiques
 
 **But.** Comme sur Spotify : des playlists à thème (pluie, sport…) et de découverte, bonnes,
 variées et souvent renouvelées.
@@ -153,39 +182,10 @@ Un thème = une ligne : nom et description (« pluie : calme, mélancolique, un 
 `tools/discovery/discover.mjs` affiche des candidats de découverte sans rien télécharger.
 Premier essai : sorties jugées pertinentes par l'assistant, découvertes inégales (très rap).
 
-**Prochaine étape** : un thème d'essai, liste relue avant tout téléchargement.
+**Pour reprendre** : un thème d'essai, liste relue avant tout téléchargement.
 
 **Critères d'acceptation** : playlists à jour au rythme prévu ; pas de répétition d'une version
 à l'autre (hors favoris) ; une panne garde la version précédente.
-
----
-
-## 4. Refonte graphique et nouvelle home
-
-**Problème.** L'interface actuelle est jugée trop lourde.
-
-**Principes**
-- La pochette apporte la couleur ; le reste est neutre et sombre.
-- Moins de conteneurs colorés, de cartes imbriquées et de gros arrondis.
-- Listes plus denses, typographie plus petite, une seule action principale par écran.
-- Animations courtes et discrètes.
-- Ergonomie conservée : 3 onglets, mini-lecteur, gestes actuels.
-
-**Home**
-1. Salutation selon l'heure, accès aux réglages.
-2. Grille 2×3 d'accès rapide (dernières playlists et albums).
-3. « Fait pour vous » : Daily Mix, Découverte, Sport.
-4. « Écoutés récemment ».
-5. « Vos playlists ».
-6. Albums et artistes à redécouvrir.
-
-Disparaissent de la home : le collage de 400 dp et la carte statistiques (les statistiques
-restent accessibles ailleurs).
-
-**Méthode.** Maquettes de la home, du menu d'un titre et du lecteur validées avant le code.
-Puis jetons communs (espacements, formes, couleurs) et passage écran par écran.
-
-**À préciser** : captures des écrans qui gênent, et une ou deux apps dont le style plaît.
 
 ---
 
