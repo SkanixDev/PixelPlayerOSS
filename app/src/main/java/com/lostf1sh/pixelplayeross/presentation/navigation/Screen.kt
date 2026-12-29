@@ -39,6 +39,7 @@ sealed class Screen(val route: String) {
     }
 
     object  DailyMixScreen : Screen("daily_mix")
+    object Radio : Screen("radio")
     object RecentlyPlayed : Screen("recently_played")
     object Stats : Screen("stats")
     object Recap : Screen("recap/{year}") {

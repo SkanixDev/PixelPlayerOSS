@@ -6,6 +6,7 @@ import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
 import retrofit2.http.Path
+import retrofit2.http.Query
 
 /**
  * Retrofit interface for the ListenBrainz API.
@@ -29,6 +30,15 @@ interface ListenBrainzApiService {
         @Header("Authorization") authorization: String,
         @Path("userName") userName: String
     ): Response<ListenBrainzListenCountResponse>
+
+    /** Newest first; [maxTs] (epoch seconds) returns only listens strictly older than it. */
+    @GET("1/user/{userName}/listens")
+    suspend fun getListens(
+        @Header("Authorization") authorization: String,
+        @Path("userName") userName: String,
+        @Query("max_ts") maxTs: Long?,
+        @Query("count") count: Int
+    ): Response<ListenBrainzListensResponse>
 
     @GET("1/user/{userName}/playing-now")
     suspend fun getPlayingNow(

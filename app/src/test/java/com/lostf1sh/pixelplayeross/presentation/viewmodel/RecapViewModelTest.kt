@@ -210,6 +210,7 @@ class RecapViewModelTest {
         playbackStatsRepository = playbackStatsRepository,
         musicRepository = musicRepository,
         artistImageRepository = artistImageRepository,
+        externalTrackStore = mockk(relaxed = true),
         dispatchers = dispatchers
     )
 

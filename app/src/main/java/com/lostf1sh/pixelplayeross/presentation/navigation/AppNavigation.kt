@@ -43,6 +43,7 @@ import com.lostf1sh.pixelplayeross.presentation.screens.AccountsScreen
 import com.lostf1sh.pixelplayeross.presentation.screens.ArtistDetailScreen
 import com.lostf1sh.pixelplayeross.presentation.screens.ArtistSettingsScreen
 import com.lostf1sh.pixelplayeross.presentation.screens.DailyMixScreen
+import com.lostf1sh.pixelplayeross.presentation.screens.RadioScreen
 import com.lostf1sh.pixelplayeross.presentation.screens.EditTransitionScreen
 import com.lostf1sh.pixelplayeross.presentation.screens.EasterEggScreen
 import com.lostf1sh.pixelplayeross.presentation.screens.ExperimentalSettingsScreen
@@ -93,6 +94,14 @@ fun AppNavigation(
         startDestination = userPreferencesRepository.launchTabFlow
             .first()
             .toRoute()
+    }
+
+    // Collected here rather than in the player sheet, which is absent until something plays.
+    LaunchedEffect(navController) {
+        playerViewModel.radioNavigationRequests.collect {
+            playerViewModel.collapsePlayerSheet()
+            navController.navigate(Screen.Radio.route) { launchSingleTop = true }
+        }
     }
 
     startDestination?.let { initialRoute ->
@@ -327,6 +336,17 @@ fun AppNavigation(
                             highlightKey = highlightKey
                         )
                     }
+                }
+            }
+            composable(
+                Screen.Radio.route,
+                enterTransition = { enterTransition() },
+                exitTransition = { exitTransition() },
+                popEnterTransition = { popEnterTransition() },
+                popExitTransition = { popExitTransition() },
+            ) {
+                ScreenWrapper(navController = navController, playerViewModel = playerViewModel) {
+                    RadioScreen(playerViewModel = playerViewModel, navController = navController)
                 }
             }
             composable(

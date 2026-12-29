@@ -236,6 +236,8 @@
     <string name="cloud_downloading">Scaricamento…</string>
     <string name="cloud_download_progress">%1$d%%</string>
     <string name="cloud_remove_download">Rimuovi download</string>
+    <string name="server_track_downloaded">Scaricato sul server</string>
+    <string name="server_track_not_downloaded">Non ancora scaricato</string>
     <string name="cloud_download_retry">Riprova</string>
     <string name="cloud_album_download">Scarica album</string>
     <string name="cloud_album_remove_downloads">Rimuovi download</string>

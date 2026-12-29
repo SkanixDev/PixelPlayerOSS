@@ -234,6 +234,8 @@
     <string name="cloud_downloading">İndiriliyor…</string>
     <string name="cloud_download_progress">%%%1$d</string>
     <string name="cloud_remove_download">İndirmeyi sil</string>
+    <string name="server_track_downloaded">Sunucuya indirildi</string>
+    <string name="server_track_not_downloaded">Henüz indirilmedi</string>
     <string name="cloud_download_retry">Yeniden dene</string>
     <string name="cloud_album_download">Albümü indir</string>
     <string name="cloud_playlist_download">Çalma listesini indir</string>

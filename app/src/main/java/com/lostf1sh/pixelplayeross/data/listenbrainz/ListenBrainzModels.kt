@@ -33,7 +33,18 @@ data class ListenBrainzAdditionalInfo(
     @SerializedName("media_player") val mediaPlayer: String? = null,
     @SerializedName("submission_client") val submissionClient: String? = null,
     @SerializedName("duration_ms") val durationMs: Long? = null,
+    /** Track length in seconds; some clients send this instead of [durationMs]. */
+    @SerializedName("duration") val durationSeconds: Long? = null,
     @SerializedName("recording_mbid") val recordingMbid: String? = null
+)
+
+/** Response of `GET /1/user/{user}/listens`. */
+data class ListenBrainzListensResponse(
+    @SerializedName("payload") val payload: ListenBrainzListensPayload? = null
+)
+
+data class ListenBrainzListensPayload(
+    @SerializedName("listens") val listens: List<ListenBrainzListen> = emptyList()
 )
 
 /** Response of `GET /1/validate-token`. */

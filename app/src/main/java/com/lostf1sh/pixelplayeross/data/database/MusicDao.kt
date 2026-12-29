@@ -118,8 +118,23 @@ data class GenreSongCountRow(
     val songCount: Int
 )
 
+/** The columns needed to match a ListenBrainz listen to a library song. */
+data class SongListenMatchRow(
+    val id: Long,
+    val title: String,
+    val artistName: String,
+    val duration: Long,
+    val mbRecordingId: String?
+)
+
 @Dao
 interface MusicDao {
+
+    @Query(
+        "SELECT id, title, artist_name AS artistName, duration, mb_recording_id AS mbRecordingId FROM songs"
+    )
+    suspend fun getListenMatchRows(): List<SongListenMatchRow>
+
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertSongsIgnoreConflicts(songs: List<SongEntity>): List<Long>

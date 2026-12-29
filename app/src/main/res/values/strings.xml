@@ -259,6 +259,8 @@
     <string name="cloud_downloading">Downloading…</string>
     <string name="cloud_download_progress">%1$d%%</string>
     <string name="cloud_remove_download">Remove download</string>
+    <string name="server_track_downloaded">Downloaded on the server</string>
+    <string name="server_track_not_downloaded">Not downloaded yet</string>
     <string name="cloud_download_retry">Retry</string>
     <string name="cloud_album_download">Download album</string>
     <string name="cloud_playlist_download">Download playlist</string>
@@ -288,4 +290,7 @@
     <string name="musicbrainz_match_score">Match confidence: %1$d%%</string>
     <string name="musicbrainz_applied">MusicBrainz identifiers saved. Missing year and placeholder names were enriched.</string>
 
+    <string name="stats_listenbrainz_not_connected">ListenBrainz is not connected in this app</string>
+    <string name="stats_listenbrainz_imported">ListenBrainz: plays added: %1$d</string>
+    <string name="stats_listenbrainz_failed">ListenBrainz sync failed: %1$s</string>
 </resources>

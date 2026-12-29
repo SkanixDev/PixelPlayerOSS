@@ -2,7 +2,9 @@ package com.lostf1sh.pixelplayeross.presentation.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.lostf1sh.pixelplayeross.data.listenbrainz.ListenBrainzHistorySync
 import com.lostf1sh.pixelplayeross.data.model.Song
+import com.lostf1sh.pixelplayeross.data.stats.ExternalTrackStore
 import com.lostf1sh.pixelplayeross.data.repository.ArtistImageRepository
 import com.lostf1sh.pixelplayeross.data.repository.MusicRepository
 import com.lostf1sh.pixelplayeross.data.stats.PlaybackStatsRepository
@@ -15,7 +17,10 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -29,11 +34,20 @@ import timber.log.Timber
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 
+/** What a manual ListenBrainz sync did. */
+sealed interface ListenBrainzSyncResult {
+    data object NotConnected : ListenBrainzSyncResult
+    data class Imported(val count: Int) : ListenBrainzSyncResult
+    data class Failed(val reason: String) : ListenBrainzSyncResult
+}
+
 @HiltViewModel
 class StatsViewModel @Inject constructor(
     private val playbackStatsRepository: PlaybackStatsRepository,
     private val musicRepository: MusicRepository,
     private val artistImageRepository: ArtistImageRepository,
+    private val externalTrackStore: ExternalTrackStore,
+    private val listenBrainzHistorySync: ListenBrainzHistorySync,
     private val dispatchers: DispatcherProvider
 ) : ViewModel() {
 
@@ -55,6 +69,10 @@ class StatsViewModel @Inject constructor(
         MutableStateFlow<HomeStatsOverviewState>(HomeStatsOverviewState.Loading)
     val homeOverviewState: StateFlow<HomeStatsOverviewState> = _homeOverviewState.asStateFlow()
 
+    private val _listenBrainzSyncResults = MutableSharedFlow<ListenBrainzSyncResult>()
+    val listenBrainzSyncResults: SharedFlow<ListenBrainzSyncResult> =
+        _listenBrainzSyncResults.asSharedFlow()
+
     /** Only the latest home refresh may publish, so an older result never overwrites a newer one. */
     private var homeOverviewJob: Job? = null
 
@@ -75,6 +93,30 @@ class StatsViewModel @Inject constructor(
             updateWeeklyOverview = true
         )
         refreshHomeOverview()
+        syncListenBrainzHistory(force = false)
+    }
+
+    /**
+     * Pulls plays made on other devices from ListenBrainz. Importing refreshes the stats by
+     * itself; a failure (offline, not connected) just leaves the local history as it is.
+     */
+    private fun syncListenBrainzHistory(force: Boolean) {
+        viewModelScope.launch(dispatchers.io) {
+            val result = try {
+                if (!listenBrainzHistorySync.hasUsableAccount()) {
+                    ListenBrainzSyncResult.NotConnected
+                } else {
+                    ListenBrainzSyncResult.Imported(listenBrainzHistorySync.sync(force))
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (throwable: Exception) {
+                Timber.w(throwable, "ListenBrainz history sync failed")
+                ListenBrainzSyncResult.Failed(throwable.message ?: throwable.javaClass.simpleName)
+            }
+            // Only a refresh the user asked for reports back.
+            if (force) _listenBrainzSyncResults.emit(result)
+        }
     }
 
     fun onRangeSelected(range: StatsTimeRange) {
@@ -186,6 +228,7 @@ class StatsViewModel @Inject constructor(
 
     fun requestStatsRefresh() {
         playbackStatsRepository.requestRefresh()
+        syncListenBrainzHistory(force = true)
     }
 
     fun forceRegenerateStats() {
@@ -204,7 +247,9 @@ class StatsViewModel @Inject constructor(
         cachedSongs?.let { cached ->
             if (cached.songIds == playedSongIds && cached.songs.isNotEmpty()) return@withLock cached.songs
         }
-        val songs = musicRepository.getSongsByIdsOnce(playedSongIds)
+        // Plays imported from ListenBrainz of tracks outside the library have no library row.
+        val songs = musicRepository.getSongsByIdsOnce(playedSongIds) +
+            externalTrackStore.songsFor(playedSongIds)
         cachedSongs = PlayedSongs(playedSongIds, songs)
         songs
     }
@@ -222,7 +267,8 @@ class StatsViewModel @Inject constructor(
      */
     suspend fun resolveArtistId(name: String): Long? = withContext(dispatchers.io) {
         musicRepository.getArtistIdByName(name)
-            ?: loadSongs().firstOrNull { it.displayArtist == name || it.artist == name }?.artistId
+            ?: loadSongs().firstOrNull { it.displayArtist == name || it.artist == name }
+                ?.artistId?.takeIf { it != 0L } // 0: an external track, not in the library
     }
 
     /**
@@ -243,7 +289,8 @@ class StatsViewModel @Inject constructor(
         withContext(dispatchers.io) {
             val preferred = preferredSongIds.toSet()
             val candidates = loadSongs().filter { it.album == name }
-            (candidates.firstOrNull { it.id in preferred } ?: candidates.firstOrNull())?.albumId
+            (candidates.firstOrNull { it.id in preferred } ?: candidates.firstOrNull())
+                ?.albumId?.takeIf { it != 0L } // 0: an external track, not in the library
         }
 
     /** False for the synthetic "unknown" bucket stats create for songs without a genre tag. */

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.lostf1sh.pixelplayeross.data.model.Song
 import com.lostf1sh.pixelplayeross.data.repository.ArtistImageRepository
 import com.lostf1sh.pixelplayeross.data.repository.MusicRepository
+import com.lostf1sh.pixelplayeross.data.stats.ExternalTrackStore
 import com.lostf1sh.pixelplayeross.data.stats.ListeningRecap
 import com.lostf1sh.pixelplayeross.data.stats.PlaybackStatsRepository
 import com.lostf1sh.pixelplayeross.di.DispatcherProvider
@@ -38,6 +39,7 @@ class RecapViewModel @Inject constructor(
     private val playbackStatsRepository: PlaybackStatsRepository,
     private val musicRepository: MusicRepository,
     private val artistImageRepository: ArtistImageRepository,
+    private val externalTrackStore: ExternalTrackStore,
     private val dispatchers: DispatcherProvider
 ) : ViewModel() {
 
@@ -69,7 +71,10 @@ class RecapViewModel @Inject constructor(
      * standing in for their picture, then swaps the pictures in: those can wait on the network.
      */
     private suspend fun load() {
-        val songs = withContext(dispatchers.io) { musicRepository.getAllSongsOnce() }
+        val songs = withContext(dispatchers.io) {
+            // External tracks (imported ListenBrainz plays outside the library) count too.
+            musicRepository.getAllSongsOnce() + externalTrackStore.allSongs()
+        }
         val recap = playbackStatsRepository.loadRecap(year, songs)
         if (recap == null || recap.summary.totalDurationMs < RecapSchedule.MIN_RECAP_LISTENING_MS) {
             _uiState.value = RecapUiState.NotEnoughData(year)

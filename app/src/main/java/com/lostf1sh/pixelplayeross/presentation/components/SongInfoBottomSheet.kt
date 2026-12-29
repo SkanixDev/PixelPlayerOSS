@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Edit
@@ -86,6 +87,7 @@ import com.lostf1sh.pixelplayeross.utils.shapes.RoundedStarShape
 import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.lostf1sh.pixelplayeross.presentation.viewmodel.RadioViewModel
 import com.lostf1sh.pixelplayeross.data.media.CoverArtUpdate
 import com.lostf1sh.pixelplayeross.data.media.CustomMetadataChanges
 import com.lostf1sh.pixelplayeross.presentation.viewmodel.SongInfoBottomSheetViewModel
@@ -134,6 +136,7 @@ fun SongInfoBottomSheet(
     songInfoViewModel: SongInfoBottomSheetViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
+    val radioViewModel: RadioViewModel = hiltViewModel()
     var showEditSheet by remember { mutableStateOf(false) }
     var showArtistPicker by remember { mutableStateOf(false) }
     var showTonePickerDialog by remember { mutableStateOf(false) }
@@ -563,6 +566,23 @@ fun SongInfoBottomSheet(
                                                     Spacer(Modifier.width(8.dp))
                                                     Text(stringResource(R.string.action_queue_next))
                                                 }
+                                            }
+                                        }
+
+                                        item {
+                                            FilledTonalButton(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .heightIn(min = 66.dp),
+                                                shape = CircleShape,
+                                                onClick = {
+                                                    radioViewModel.startRadio(song)
+                                                    onDismiss()
+                                                }
+                                            ) {
+                                                Icon(Icons.Rounded.Radio, contentDescription = null)
+                                                Spacer(Modifier.width(8.dp))
+                                                Text(stringResource(R.string.action_start_radio))
                                             }
                                         }
 
