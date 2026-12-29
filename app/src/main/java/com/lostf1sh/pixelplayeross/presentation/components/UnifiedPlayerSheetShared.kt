@@ -2,7 +2,9 @@
 
 package com.lostf1sh.pixelplayeross.presentation.components
 
-import androidx.compose.foundation.background
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size as Size2D
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -18,8 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.SkipNext
@@ -38,7 +38,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -56,6 +55,7 @@ internal val LocalMaterialTheme = staticCompositionLocalOf<ColorScheme> { error(
 val MiniPlayerHeight = 64.dp
 const val ANIMATION_DURATION_MS = 255
 val MiniPlayerBottomSpacer = 8.dp
+internal val MiniPlayerCornerRadius = 8.dp
 
 @Composable
 fun getNavigationBarHeight(): Dp {
@@ -73,7 +73,8 @@ internal fun MiniPlayerContentInternal(
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
-    canScroll: Boolean = true
+    canScroll: Boolean = true,
+    progressProvider: () -> Float = { 0f }
 ) {
     val hapticFeedback = LocalHapticFeedback.current
     val controlsEnabled = !isOutputConnecting && !isPreparingPlayback
@@ -83,11 +84,22 @@ internal fun MiniPlayerContentInternal(
     val nextInteraction = remember { MutableInteractionSource() }
     val miniPlayerIndication = remember { ripple(bounded = false) }
 
+    val progressColor = LocalMaterialTheme.current.onPrimaryContainer
+
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(MiniPlayerHeight)
-            .padding(start = 10.dp, end = 12.dp),
+            // Read in the draw phase only, so playback progress never recomposes the row.
+            .drawBehind {
+                val inset = 10.dp.toPx()
+                val thickness = 2.dp.toPx()
+                val width = size.width - inset * 2
+                val top = Offset(inset, size.height - thickness)
+                drawRect(progressColor.copy(alpha = 0.25f), top, Size2D(width, thickness))
+                drawRect(progressColor, top, Size2D(width * progressProvider(), thickness))
+            }
+            .padding(start = 10.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         val albumArtModel = song.albumArtUriString?.takeIf { it.isNotBlank() }
@@ -96,7 +108,7 @@ internal fun MiniPlayerContentInternal(
                 SmartImage(
                     model = albumArtModel,
                     contentDescription = stringResource(R.string.cd_album_art_for_title, song.title),
-                    shape = CircleShape,
+                    shape = RoundedCornerShape(4.dp),
                     targetSize = Size(150, 150),
                     modifier = Modifier.size(44.dp)
                 )
@@ -152,11 +164,10 @@ internal fun MiniPlayerContentInternal(
         }
         Spacer(modifier = Modifier.width(8.dp))
 
+        val controlTint = LocalMaterialTheme.current.onPrimaryContainer
         Box(
             modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(LocalMaterialTheme.current.onPrimary)
+                .size(40.dp)
                 .clickable(
                     interactionSource = previousInteraction,
                     indication = miniPlayerIndication,
@@ -170,23 +181,13 @@ internal fun MiniPlayerContentInternal(
             Icon(
                 imageVector = Icons.Rounded.SkipPrevious,
                 contentDescription = stringResource(R.string.previous_track),
-                tint = LocalMaterialTheme.current.primary,
-                modifier = Modifier.size(22.dp)
+                tint = controlTint,
+                modifier = Modifier.size(26.dp)
             )
         }
-
-        Spacer(modifier = Modifier.width(8.dp))
-
-        val playPauseCorner by animateDpAsState(
-            targetValue = if (isPlaying) 10.dp else 18.dp,
-            animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-            label = "MiniPlayerPlayPauseCorner"
-        )
         Box(
             modifier = Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(playPauseCorner))
-                .background(LocalMaterialTheme.current.primary)
+                .size(44.dp)
                 .clickable(
                     interactionSource = playPauseInteraction,
                     indication = miniPlayerIndication,
@@ -199,18 +200,13 @@ internal fun MiniPlayerContentInternal(
         ) {
             MorphingPlayPauseIcon(
                 isPlaying = isPlaying,
-                tint = LocalMaterialTheme.current.onPrimary,
-                size = 22.dp
+                tint = controlTint,
+                size = 30.dp
             )
         }
-
-        Spacer(modifier = Modifier.width(8.dp))
-
         Box(
             modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(LocalMaterialTheme.current.onPrimary)
+                .size(40.dp)
                 .clickable(
                     interactionSource = nextInteraction,
                     indication = miniPlayerIndication,
@@ -221,8 +217,8 @@ internal fun MiniPlayerContentInternal(
             Icon(
                 imageVector = Icons.Rounded.SkipNext,
                 contentDescription = stringResource(R.string.next_track),
-                tint = LocalMaterialTheme.current.primary,
-                modifier = Modifier.size(22.dp)
+                tint = controlTint,
+                modifier = Modifier.size(26.dp)
             )
         }
     }

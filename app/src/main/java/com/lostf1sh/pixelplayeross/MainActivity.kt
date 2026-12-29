@@ -1,5 +1,11 @@
 package com.lostf1sh.pixelplayeross
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.lostf1sh.pixelplayeross.presentation.viewmodel.StreamingProviderLoginViewModel
+import com.lostf1sh.pixelplayeross.presentation.components.StreamingProviderSheet
+import com.lostf1sh.pixelplayeross.presentation.components.ChangelogBottomSheet
+import androidx.compose.material3.ModalBottomSheet
 import com.lostf1sh.pixelplayeross.presentation.navigation.navigateSafely
 
 import android.Manifest
@@ -58,7 +64,6 @@ import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -683,6 +688,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
     @androidx.annotation.OptIn(UnstableApi::class)
     @Composable
     private fun MainUI(
@@ -842,6 +848,29 @@ class MainActivity : ComponentActivity() {
         ) {
             val sidebarShortcuts by userPreferencesRepository.sidebarShortcutsFlow
                 .collectAsStateWithLifecycle(initialValue = SidebarShortcutKeys.DEFAULT)
+            var showStreamingSheet by rememberSaveable { mutableStateOf(false) }
+            var showChangelogSheet by rememberSaveable { mutableStateOf(false) }
+            if (showChangelogSheet) {
+                ModalBottomSheet(onDismissRequest = { showChangelogSheet = false }) {
+                    ChangelogBottomSheet()
+                }
+            }
+            if (showStreamingSheet) {
+                val streamingLoginViewModel: StreamingProviderLoginViewModel = hiltViewModel()
+                val isNavidromeLoggedIn by streamingLoginViewModel.isNavidromeLoggedIn.collectAsStateWithLifecycle()
+                val isJellyfinLoggedIn by streamingLoginViewModel.isJellyfinLoggedIn.collectAsStateWithLifecycle()
+                StreamingProviderSheet(
+                    onDismissRequest = { showStreamingSheet = false },
+                    isNavidromeLoggedIn = isNavidromeLoggedIn,
+                    onNavigateToNavidromeDashboard = {
+                        navController.navigateSafely(Screen.NavidromeDashboard.route)
+                    },
+                    isJellyfinLoggedIn = isJellyfinLoggedIn,
+                    onNavigateToJellyfinDashboard = {
+                        navController.navigateSafely(Screen.JellyfinDashboard.route)
+                    }
+                )
+            }
             AppSidebarDrawer(
                 drawerState = drawerState,
                 selectedRoute = currentRoute ?: Screen.Home.route,
@@ -858,6 +887,8 @@ class MainActivity : ComponentActivity() {
                         DrawerDestination.Stats -> navController.navigateSafely(Screen.Stats.route)
                         DrawerDestination.Equalizer -> navController.navigateSafely(Screen.Equalizer.route)
                         DrawerDestination.Bookmarks -> navController.navigateSafely(Screen.AudioBookmarks.route)
+                        DrawerDestination.Streaming -> showStreamingSheet = true
+                        DrawerDestination.Changelog -> showChangelogSheet = true
                         DrawerDestination.Settings -> navController.navigateSafely(Screen.Settings.route)
                     }
                 }
@@ -969,7 +1000,7 @@ class MainActivity : ComponentActivity() {
                                         clip = true
                                         shadowElevation = navBarElevationPx
                                     },
-                                color = NavigationBarDefaults.containerColor
+                                color = MaterialTheme.colorScheme.background
                             ) {
                                 PlayerInternalNavigationBar(
                                     navController = navController,

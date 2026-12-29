@@ -1,5 +1,6 @@
 package com.lostf1sh.pixelplayeross.presentation.components
 
+import androidx.compose.ui.graphics.Color
 import com.lostf1sh.pixelplayeross.presentation.navigation.navigateToTopLevelSafely
 
 import android.os.SystemClock
@@ -123,9 +124,8 @@ private fun PlayerInternalNavigationItemsRow(
         var lastSearchTapTimestamp by remember { mutableStateOf(0L) }
         navItems.forEach { item ->
             val isSelected = currentRoute != null && currentRoute == item.screen.route
-            val selectedColor = MaterialTheme.colorScheme.primary
+            val selectedColor = MaterialTheme.colorScheme.onBackground
             val unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant
-            val indicatorColorFromTheme = MaterialTheme.colorScheme.secondaryContainer
 
             val iconPainterResId = if (isSelected && item.selectedIconResId != null && item.selectedIconResId != 0) {
                 item.selectedIconResId
@@ -214,7 +214,7 @@ private fun PlayerInternalNavigationItemsRow(
                 unselectedIconColor = unselectedColor,
                 selectedTextColor = selectedColor,
                 unselectedTextColor = unselectedColor,
-                indicatorColor = indicatorColorFromTheme
+                indicatorColor = Color.Transparent
             )
         }
     }

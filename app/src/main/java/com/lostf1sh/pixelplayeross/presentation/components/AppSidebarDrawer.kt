@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Article
+import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Edit
@@ -72,6 +74,8 @@ sealed class DrawerDestination(val route: String) {
     object Stats : DrawerDestination("stats")
     object Equalizer : DrawerDestination("equalizer")
     object Bookmarks : DrawerDestination("audio_bookmarks")
+    object Streaming : DrawerDestination("streaming")
+    object Changelog : DrawerDestination("changelog")
     object Settings : DrawerDestination("settings")
 }
 
@@ -322,6 +326,20 @@ private fun DrawerContent(
         HorizontalDivider(
             modifier = Modifier.padding(vertical = 8.dp),
             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+        )
+
+        DrawerItem(
+            icon = rememberVectorPainter(Icons.Rounded.Cloud),
+            label = stringResource(R.string.presentation_batch_g_streaming_title),
+            selected = false,
+            onClick = { onDestinationSelected(DrawerDestination.Streaming) }
+        )
+
+        DrawerItem(
+            icon = rememberVectorPainter(Icons.AutoMirrored.Rounded.Article),
+            label = stringResource(R.string.presentation_batch_g_topbar_cd_changelog),
+            selected = false,
+            onClick = { onDestinationSelected(DrawerDestination.Changelog) }
         )
 
         DrawerItem(
