@@ -10,7 +10,7 @@ Le code des deux synchros est dans `tools/`.
 ## Installer
 
     mkdir -p ~/docker/navidrome && cd ~/docker/navidrome
-    git clone --depth 1 --filter=blob:none --sparse https://github.com/SkanixDev/PixelPlayerOSS.git repo
+    git clone --filter=blob:none --sparse https://github.com/SkanixDev/PixelPlayerOSS.git repo
     git -C repo sparse-checkout set tools deploy
     ln -s repo/deploy/compose.yaml compose.yaml
     cp repo/deploy/.env.example .env && chmod 600 .env   # puis remplir
