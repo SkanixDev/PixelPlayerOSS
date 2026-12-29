@@ -1,30 +1,24 @@
 package com.lostf1sh.pixelplayeross.presentation.navidrome.dashboard
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Logout
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.CloudQueue
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.*
@@ -33,28 +27,30 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lostf1sh.pixelplayeross.R
 import com.lostf1sh.pixelplayeross.data.database.NavidromePlaylistEntity
-import com.lostf1sh.pixelplayeross.data.model.Song
 import com.lostf1sh.pixelplayeross.data.navidrome.NavidromeRepository
 import com.lostf1sh.pixelplayeross.data.navidrome.model.NavidromeMusicFolder
 import com.lostf1sh.pixelplayeross.data.navidrome.selectedNavidromeMusicFolderIds
+import com.lostf1sh.pixelplayeross.presentation.components.MiniPlayerHeight
+import com.lostf1sh.pixelplayeross.presentation.components.NavBarContentHeight
 import com.lostf1sh.pixelplayeross.presentation.components.SmartImage
 import com.lostf1sh.pixelplayeross.ui.theme.RoundedSans
 import com.lostf1sh.pixelplayeross.utils.formatTimeAgo
-import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.ui.res.stringResource
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.toImmutableList
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NavidromeDashboardScreen(
     viewModel: NavidromeDashboardViewModel = hiltViewModel(),
@@ -71,14 +67,18 @@ fun NavidromeDashboardScreen(
     val selectedMusicFolderIds by viewModel.selectedMusicFolderIds.collectAsStateWithLifecycle()
     val librarySelectionNeedsSync by viewModel.librarySelectionNeedsSync.collectAsStateWithLifecycle()
 
-    val cardShape = AbsoluteSmoothCornerShape(
-        cornerRadiusTR = 20.dp, cornerRadiusTL = 20.dp,
-        cornerRadiusBR = 20.dp, cornerRadiusBL = 20.dp,
-        smoothnessAsPercentTR = 60, smoothnessAsPercentTL = 60,
-        smoothnessAsPercentBR = 60, smoothnessAsPercentBL = 60
-    )
+    var showLibrarySelector by remember { mutableStateOf(false) }
+    if (showLibrarySelector) {
+        LibrarySelectorSheet(
+            musicFolders = musicFolders,
+            selectedMusicFolderIds = selectedMusicFolderIds,
+            onDismiss = { showLibrarySelector = false },
+            onSelectionChange = { viewModel.setSelectedMusicFolderIds(it) }
+        )
+    }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(
                 title = {
@@ -89,627 +89,275 @@ fun NavidromeDashboardScreen(
                     )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    containerColor = MaterialTheme.colorScheme.surface
                 ),
                 navigationIcon = {
-                    FilledTonalIconButton(
-                        onClick = onBack,
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            contentColor = MaterialTheme.colorScheme.onSurface
-                        )
-                    ) {
+                    IconButton(onClick = onBack) {
                         Icon(
                             Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = stringResource(R.string.auth_cd_back)
                         )
                     }
                 },
-                actions = {}
+                actions = {
+                    AccountMenu(
+                        onLogout = {
+                            viewModel.logout()
+                            onBack()
+                        }
+                    )
+                }
             )
         }
     ) { paddingValues ->
-        DashboardContent(
-            playlists = playlists,
-            isSyncing = isSyncing,
-            syncProgress = syncProgress,
-            syncMessage = syncMessage,
-            selectedPlaylistSongs = selectedPlaylistSongs,
-            selectedPlaylistName = selectedPlaylistName,
-            musicFolders = musicFolders,
-            musicFoldersLoadFailed = musicFoldersLoadFailed,
-            selectedMusicFolderIds = selectedMusicFolderIds,
-            librarySelectionNeedsSync = librarySelectionNeedsSync,
-            username = viewModel.username,
-            lastSyncTime = viewModel.lastSyncTime,
-            onSyncAll = { viewModel.syncAllPlaylistsAndSongs() },
-            onSelectMusicFolders = { viewModel.setSelectedMusicFolderIds(it) },
-            onSyncPlaylist = { viewModel.syncPlaylistSongs(it) },
-            onDeletePlaylist = { viewModel.deletePlaylist(it) },
-            onLoadPlaylistSongs = { playlist -> viewModel.loadPlaylistSongs(playlist.id, playlist.name) },
-            onLogout = {
-                viewModel.logout()
-                onBack()
-            },
-            cardShape = cardShape,
-            paddingValues = paddingValues
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun DashboardContent(
-    playlists: ImmutableList<NavidromePlaylistEntity>,
-    isSyncing: Boolean,
-    syncProgress: Float?,
-    syncMessage: String?,
-    selectedPlaylistSongs: ImmutableList<Song>,
-    selectedPlaylistName: String?,
-    musicFolders: ImmutableList<NavidromeMusicFolder>,
-    musicFoldersLoadFailed: Boolean,
-    selectedMusicFolderIds: Set<String>,
-    librarySelectionNeedsSync: Boolean,
-    username: String?,
-    lastSyncTime: Long,
-    onSyncAll: () -> Unit,
-    onSelectMusicFolders: (Set<String>) -> Unit,
-    onSyncPlaylist: (String) -> Unit,
-    onDeletePlaylist: (String) -> Unit,
-    onLoadPlaylistSongs: (NavidromePlaylistEntity) -> Unit,
-    onLogout: () -> Unit,
-    cardShape: AbsoluteSmoothCornerShape,
-    paddingValues: PaddingValues
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(paddingValues)
-    ) {
-        AnimatedVisibility(
-            visible = syncMessage != null,
-            enter = slideInVertically(
-                animationSpec = spring(stiffness = Spring.StiffnessMedium)
-            ) + fadeIn(),
-            exit = fadeOut()
-        ) {
-            syncMessage?.let { message ->
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    shape = cardShape,
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (message.contains("failed"))
-                            MaterialTheme.colorScheme.errorContainer
-                        else
-                            MaterialTheme.colorScheme.primaryContainer
-                    )
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (isSyncing && syncProgress == null) {
-                                LoadingIndicator(
-                                    modifier = Modifier.size(20.dp),
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Spacer(Modifier.width(12.dp))
-                            }
-                            Text(
-                                text = message,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontFamily = RoundedSans,
-                                modifier = Modifier.weight(1f)
-                            )
-                            if (isSyncing && syncProgress != null) {
-                                Text(
-                                    text = "${(syncProgress * 100).toInt()}%",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontFamily = RoundedSans,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
-                        
-                        if (isSyncing && syncProgress != null) {
-                            Spacer(Modifier.height(12.dp))
-                            LinearWavyProgressIndicator(
-                                progress = { syncProgress },
-                                modifier = Modifier.fillMaxWidth(),
-                                color = MaterialTheme.colorScheme.primary,
-                                trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        username?.let { name ->
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                shape = cardShape,
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                )
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(Color.White),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = androidx.compose.ui.graphics.vector.ImageVector.vectorResource(id = R.drawable.ic_navidrome),
-                            contentDescription = null,
-                            modifier = Modifier.size(32.dp),
-                            tint = Color.Unspecified
-                        )
-                    }
-                    Spacer(Modifier.width(16.dp))
-                    Column(
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text(
-                            text = name,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontFamily = RoundedSans,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = stringResource(R.string.dash_playlists_synced_count, playlists.size),
-                            style = MaterialTheme.typography.bodySmall,
-                            fontFamily = RoundedSans,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = stringResource(R.string.dash_last_synced_format, formatTimeAgo(lastSyncTime)),
-                            style = MaterialTheme.typography.bodySmall,
-                            fontFamily = RoundedSans,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                        )
-                    }
-                }
-            }
-        }
-
-        SubsonicMenuCard(
-            isSyncing = isSyncing,
-            musicFolders = musicFolders,
-            musicFoldersLoadFailed = musicFoldersLoadFailed,
-            selectedMusicFolderIds = selectedMusicFolderIds,
-            librarySelectionNeedsSync = librarySelectionNeedsSync,
-            onSelectMusicFolders = onSelectMusicFolders,
-            onSyncAll = onSyncAll,
-            onLogout = onLogout,
-            cardShape = cardShape
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Row(
+        LazyColumn(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = stringResource(R.string.dash_title_playlists),
-                style = MaterialTheme.typography.titleMedium,
-                fontFamily = RoundedSans,
-                fontWeight = FontWeight.Bold
+                .fillMaxSize()
+                .padding(top = paddingValues.calculateTopPadding()),
+            contentPadding = PaddingValues(
+                bottom = paddingValues.calculateBottomPadding() + NavBarContentHeight + MiniPlayerHeight + 16.dp
             )
-            if (playlists.isEmpty()) {
-                TextButton(onClick = onSyncAll) {
-                    Icon(
-                        Icons.Rounded.Sync,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.dash_action_sync), fontFamily = RoundedSans, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        }
-
-        if (playlists.isEmpty() && !isSyncing) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(32.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(
-                        Icons.Rounded.CloudQueue,
-                        contentDescription = null,
-                        modifier = Modifier.size(64.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    Text(
-                        text = stringResource(R.string.dash_playlists_empty_title),
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontFamily = RoundedSans,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = stringResource(R.string.dash_playlists_empty_hint_subsonic),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontFamily = RoundedSans,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+        ) {
+            viewModel.username?.let { name ->
+                item(key = "account") {
+                    AccountHeader(
+                        username = name,
+                        playlistCount = playlists.size,
+                        lastSyncTime = viewModel.lastSyncTime
                     )
                 }
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(
-                    items = playlists,
-                    key = { "playlist_${it.id}" }
-                ) { playlist ->
-                    val isLibraryFallback = playlist.id == NavidromeRepository.LIBRARY_PLAYLIST_ID
-                    PlaylistCard(
-                        playlist = playlist,
-                        onSyncClick = { onSyncPlaylist(playlist.id) },
-                        onDeleteClick = { if (!isLibraryFallback) onDeletePlaylist(playlist.id) },
-                        onClick = { onLoadPlaylistSongs(playlist) },
-                        cardShape = cardShape,
-                        isSyncing = isSyncing,
-                        canDelete = !isLibraryFallback
-                    )
+
+            item(key = "sync") {
+                SyncSection(
+                    isSyncing = isSyncing,
+                    progress = syncProgress,
+                    message = syncMessage,
+                    onSync = { viewModel.syncAllPlaylistsAndSongs() }
+                )
+            }
+
+            item(key = "libraries") {
+                LibraryRow(
+                    musicFolders = musicFolders,
+                    selectedMusicFolderIds = selectedMusicFolderIds,
+                    loadFailed = musicFoldersLoadFailed,
+                    needsSync = librarySelectionNeedsSync,
+                    enabled = !isSyncing && musicFolders.size > 1,
+                    onClick = { showLibrarySelector = true }
+                )
+            }
+
+            item(key = "playlists_title") {
+                SectionTitle(stringResource(R.string.dash_title_playlists))
+            }
+
+            if (playlists.isEmpty() && !isSyncing) {
+                item(key = "empty") {
+                    EmptyPlaylists()
                 }
+            }
 
-                if (selectedPlaylistName != null && selectedPlaylistSongs.isNotEmpty()) {
-                    item(key = "selected_playlist_header") {
-                        Text(
-                            text = selectedPlaylistName,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontFamily = RoundedSans,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(start = 8.dp, top = 14.dp, bottom = 4.dp)
-                        )
-                    }
+            items(items = playlists, key = { "playlist_${it.id}" }) { playlist ->
+                PlaylistRow(
+                    playlist = playlist,
+                    isSyncing = isSyncing,
+                    canDelete = playlist.id != NavidromeRepository.LIBRARY_PLAYLIST_ID,
+                    onClick = { viewModel.loadPlaylistSongs(playlist.id, playlist.name) },
+                    onSync = { viewModel.syncPlaylistSongs(playlist.id) },
+                    onDelete = { viewModel.deletePlaylist(playlist.id) }
+                )
+            }
 
-                    items(
-                        items = selectedPlaylistSongs,
-                        key = { "song_${it.id}" }
-                    ) { song ->
-                        SongCard(
-                            song = song,
-                            cardShape = cardShape
-                        )
-                    }
+            selectedPlaylistName?.takeIf { selectedPlaylistSongs.isNotEmpty() }?.let { name ->
+                item(key = "selected_playlist_header") {
+                    SectionTitle(name)
+                }
+                items(items = selectedPlaylistSongs, key = { "song_${it.id}" }) { song ->
+                    MediaRow(
+                        coverModel = song.albumArtUriString,
+                        title = song.title,
+                        subtitle = song.artist
+                    )
                 }
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/** Sign out sits behind a menu so it can't be hit by accident. */
 @Composable
-private fun SubsonicMenuCard(
-    isSyncing: Boolean,
-    musicFolders: ImmutableList<NavidromeMusicFolder>,
-    musicFoldersLoadFailed: Boolean,
-    selectedMusicFolderIds: Set<String>,
-    librarySelectionNeedsSync: Boolean,
-    onSelectMusicFolders: (Set<String>) -> Unit,
-    onSyncAll: () -> Unit,
-    onLogout: () -> Unit,
-    cardShape: AbsoluteSmoothCornerShape
-) {
-    var showLibrarySelector by remember { mutableStateOf(false) }
-    val effectiveSelectedIds = selectedNavidromeMusicFolderIds(musicFolders, selectedMusicFolderIds)
-    val selectedFolderNames = remember(musicFolders, effectiveSelectedIds) {
-        musicFolders.filter { it.id in effectiveSelectedIds }.map { it.name }.toImmutableList()
+private fun AccountMenu(onLogout: () -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.cd_options))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.dash_action_disconnect), fontFamily = RoundedSans) },
+                leadingIcon = { Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null) },
+                onClick = {
+                    expanded = false
+                    onLogout()
+                }
+            )
+        }
     }
-    val librarySummary = when {
-        musicFoldersLoadFailed -> stringResource(R.string.dash_libraries_load_failed)
-        musicFolders.isEmpty() -> stringResource(R.string.dash_libraries_all)
-        effectiveSelectedIds.size == musicFolders.size -> stringResource(R.string.dash_libraries_all)
-        else -> stringResource(
-            R.string.dash_libraries_selected_count,
-            effectiveSelectedIds.size,
-            musicFolders.size
-        )
-    }
+}
 
-    if (showLibrarySelector) {
-        LibrarySelectorSheet(
-            musicFolders = musicFolders,
-            selectedMusicFolderIds = selectedMusicFolderIds,
-            onDismiss = { showLibrarySelector = false },
-            onSelectionChange = onSelectMusicFolders
-        )
-    }
-
-    Card(
+@Composable
+private fun AccountHeader(username: String, playlistCount: Int, lastSyncTime: Long) {
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
-        shape = cardShape,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-        )
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp)
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(Color.White),
+            contentAlignment = Alignment.Center
         ) {
+            Icon(
+                imageVector = ImageVector.vectorResource(id = R.drawable.ic_navidrome),
+                contentDescription = null,
+                modifier = Modifier.size(32.dp),
+                tint = Color.Unspecified
+            )
+        }
+        Spacer(Modifier.width(16.dp))
+        Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = stringResource(R.string.dash_quick_actions),
+                text = username,
                 style = MaterialTheme.typography.titleMedium,
                 fontFamily = RoundedSans,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = stringResource(R.string.dash_quick_actions_subsonic_subtitle),
-                style = MaterialTheme.typography.bodySmall,
-                fontFamily = RoundedSans,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            NavidromeLibrarySummaryPanel(
-                librarySummary = librarySummary,
-                selectedFolderNames = selectedFolderNames,
-                selectedCount = effectiveSelectedIds.size,
-                totalCount = musicFolders.size,
-                loadFailed = musicFoldersLoadFailed,
-                needsSync = librarySelectionNeedsSync,
-                enabled = !isSyncing && musicFolders.size > 1,
-                onClick = { showLibrarySelector = true }
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                FilledTonalButton(
-                    onClick = onSyncAll,
-                    enabled = !isSyncing,
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                ) {
-                    if (isSyncing) {
-                        LoadingIndicator(
-                            modifier = Modifier.size(18.dp),
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(R.string.dash_status_syncing), fontFamily = RoundedSans)
-                    } else {
-                        Icon(
-                            Icons.Rounded.CloudSync,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(R.string.dash_action_sync_library), fontFamily = RoundedSans)
-                    }
-                }
-
-                FilledTonalButton(
-                    onClick = onLogout,
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer
-                    )
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.Logout,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.dash_action_disconnect), fontFamily = RoundedSans)
-                }
-            }
+            SecondaryText(stringResource(R.string.dash_playlists_synced_count, playlistCount))
+            SecondaryText(stringResource(R.string.dash_last_synced_format, formatTimeAgo(lastSyncTime)))
         }
     }
 }
 
 @Composable
-private fun NavidromeLibrarySummaryPanel(
-    librarySummary: String,
-    selectedFolderNames: ImmutableList<String>,
-    selectedCount: Int,
-    totalCount: Int,
+private fun SyncSection(
+    isSyncing: Boolean,
+    progress: Float?,
+    message: String?,
+    onSync: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Button(
+            onClick = onSync,
+            enabled = !isSyncing,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+        ) {
+            Icon(Icons.Rounded.CloudSync, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = if (isSyncing) {
+                    val percent = progress?.let { " ${(it * 100).toInt()}%" }.orEmpty()
+                    stringResource(R.string.dash_status_syncing) + percent
+                } else {
+                    stringResource(R.string.dash_action_sync_library)
+                },
+                fontFamily = RoundedSans,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (isSyncing) {
+            if (progress != null) {
+                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+            } else {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+        }
+        message?.let {
+            SecondaryText(
+                text = it,
+                color = if (it.contains("failed")) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun LibraryRow(
+    musicFolders: ImmutableList<NavidromeMusicFolder>,
+    selectedMusicFolderIds: Set<String>,
     loadFailed: Boolean,
     needsSync: Boolean,
     enabled: Boolean,
     onClick: () -> Unit
 ) {
-    val containerColor = if (needsSync) {
-        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
-    } else {
-        MaterialTheme.colorScheme.surfaceContainer
+    val selectedIds = selectedNavidromeMusicFolderIds(musicFolders, selectedMusicFolderIds)
+    val allSelected = selectedIds.size == musicFolders.size
+    val summary = when {
+        loadFailed -> stringResource(R.string.dash_libraries_load_failed)
+        musicFolders.isEmpty() || allSelected -> stringResource(R.string.dash_libraries_all)
+        else -> stringResource(R.string.dash_libraries_selected_count, selectedIds.size, musicFolders.size)
     }
-    val iconContainerColor = if (loadFailed) {
-        MaterialTheme.colorScheme.errorContainer
-    } else {
-        MaterialTheme.colorScheme.primaryContainer
-    }
-    val iconColor = if (loadFailed) {
-        MaterialTheme.colorScheme.onErrorContainer
-    } else {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    }
+    val names = musicFolders.filter { it.id in selectedIds }.joinToString { it.name }
 
-    Surface(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .clickable(enabled = enabled, onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
-        color = containerColor,
-        tonalElevation = if (needsSync) 3.dp else 0.dp
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(46.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(iconContainerColor),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (loadFailed) Icons.Rounded.Warning else Icons.Rounded.LibraryMusic,
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                        tint = iconColor
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.dash_libraries_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontFamily = RoundedSans,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = librarySummary,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontFamily = RoundedSans,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                if (enabled) {
-                    AssistChip(
-                        onClick = onClick,
-                        label = {
-                            Text(
-                                stringResource(R.string.dash_libraries_change),
-                                fontFamily = RoundedSans
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Rounded.Folder,
-                                contentDescription = null,
-                                modifier = Modifier.size(AssistChipDefaults.IconSize)
-                            )
-                        }
-                    )
-                }
+        Icon(
+            imageVector = if (loadFailed) Icons.Rounded.Warning else Icons.Rounded.LibraryMusic,
+            contentDescription = null,
+            tint = if (loadFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+        )
+        Spacer(Modifier.width(16.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.dash_libraries_title),
+                style = MaterialTheme.typography.titleSmall,
+                fontFamily = RoundedSans,
+                fontWeight = FontWeight.SemiBold
+            )
+            SecondaryText(summary)
+            if (names.isNotEmpty()) {
+                SecondaryText(names)
             }
-
-            if (needsSync || selectedFolderNames.isNotEmpty() || totalCount > 0) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (needsSync) {
-                        SuggestionChip(
-                            onClick = {},
-                            enabled = false,
-                            label = {
-                                Text(
-                                    stringResource(R.string.dash_libraries_sync_needed),
-                                    fontFamily = RoundedSans
-                                )
-                            },
-                            icon = {
-                                Icon(
-                                    Icons.Rounded.Sync,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SuggestionChipDefaults.IconSize)
-                                )
-                            }
-                        )
-                    }
-
-                    if (totalCount > 0) {
-                        AssistChip(
-                            onClick = {},
-                            enabled = false,
-                            label = {
-                                Text(
-                                    stringResource(
-                                        R.string.dash_libraries_selected_count,
-                                        selectedCount,
-                                        totalCount
-                                    ),
-                                    fontFamily = RoundedSans
-                                )
-                            }
-                        )
-                    }
-
-                    selectedFolderNames.take(3).forEach { folderName ->
-                        FilterChip(
-                            selected = true,
-                            onClick = {},
-                            label = {
-                                Text(
-                                    folderName,
-                                    fontFamily = RoundedSans,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Rounded.CheckCircle,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(FilterChipDefaults.IconSize)
-                                )
-                            }
-                        )
-                    }
-
-                    val hiddenCount = (selectedFolderNames.size - 3).coerceAtLeast(0)
-                    if (hiddenCount > 0) {
-                        AssistChip(
-                            onClick = {},
-                            enabled = false,
-                            label = {
-                                Text(
-                                    stringResource(R.string.dash_libraries_more_count, hiddenCount),
-                                    fontFamily = RoundedSans
-                                )
-                            }
-                        )
-                    }
-                }
+            if (needsSync) {
+                SecondaryText(
+                    text = stringResource(R.string.dash_libraries_sync_needed),
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
+        }
+        if (enabled) {
+            Icon(
+                Icons.Rounded.ChevronRight,
+                contentDescription = stringResource(R.string.dash_libraries_change),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LibrarySelectorSheet(
     musicFolders: ImmutableList<NavidromeMusicFolder>,
@@ -724,48 +372,40 @@ private fun LibrarySelectorSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 24.dp)
+                .padding(bottom = 16.dp)
         ) {
-            Text(
-                text = stringResource(R.string.dash_libraries_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontFamily = RoundedSans,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = stringResource(R.string.dash_libraries_sheet_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                fontFamily = RoundedSans,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(16.dp))
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Text(
+                    text = stringResource(R.string.dash_libraries_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontFamily = RoundedSans,
+                    fontWeight = FontWeight.Bold
+                )
+                SecondaryText(stringResource(R.string.dash_libraries_sheet_subtitle), maxLines = 3)
+            }
 
-            LibrarySelectorChoice(
-                icon = Icons.Rounded.SelectAll,
+            LibraryChoiceRow(
                 title = stringResource(R.string.dash_libraries_all),
                 subtitle = stringResource(R.string.dash_libraries_all_subtitle),
                 checked = effectiveSelectedIds.size == musicFolders.size,
                 onClick = { onSelectionChange(availableIds) }
             )
-
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
+            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
             musicFolders.forEach { folder ->
-                LibrarySelectorChoice(
-                    icon = Icons.Rounded.Folder,
+                LibraryChoiceRow(
                     title = folder.name,
                     subtitle = stringResource(R.string.dash_libraries_folder_subtitle),
                     checked = folder.id in effectiveSelectedIds,
                     onClick = {
-                        val nextIds = if (folder.id in effectiveSelectedIds) {
-                            effectiveSelectedIds - folder.id
-                        } else {
-                            effectiveSelectedIds + folder.id
-                        }
-                        onSelectionChange(nextIds)
+                        onSelectionChange(
+                            if (folder.id in effectiveSelectedIds) {
+                                effectiveSelectedIds - folder.id
+                            } else {
+                                effectiveSelectedIds + folder.id
+                            }
+                        )
                     }
                 )
             }
@@ -774,261 +414,174 @@ private fun LibrarySelectorSheet(
 }
 
 @Composable
-private fun LibrarySelectorChoice(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+private fun LibraryChoiceRow(
     title: String,
     subtitle: String,
     checked: Boolean,
     onClick: () -> Unit
 ) {
-    val containerColor = if (checked) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceContainer
-    }
-    val contentColor = if (checked) {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
-
-    Surface(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
-        color = containerColor,
-        tonalElevation = if (checked) 3.dp else 0.dp
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = { onClick() })
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(
-                        if (checked) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHighest
-                        }
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(23.dp),
-                    tint = if (checked) {
-                        MaterialTheme.colorScheme.onPrimary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                )
-            }
-            Spacer(modifier = Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontFamily = RoundedSans,
-                    fontWeight = FontWeight.SemiBold,
-                    color = contentColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = RoundedSans,
-                    color = contentColor.copy(alpha = 0.72f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontFamily = RoundedSans,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            SecondaryText(subtitle, maxLines = 2)
+        }
+        Spacer(Modifier.width(16.dp))
+        Checkbox(checked = checked, onCheckedChange = null)
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleMedium,
+        fontFamily = RoundedSans,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)
+    )
+}
+
+@Composable
+private fun SecondaryText(
+    text: String,
+    color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines: Int = 1
+) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        fontFamily = RoundedSans,
+        color = color,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis
+    )
+}
+
+@Composable
+private fun EmptyPlaylists() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = stringResource(R.string.dash_playlists_empty_title),
+            style = MaterialTheme.typography.bodyLarge,
+            fontFamily = RoundedSans,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = stringResource(R.string.dash_playlists_empty_hint_subsonic),
+            style = MaterialTheme.typography.bodyMedium,
+            fontFamily = RoundedSans,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+private fun PlaylistRow(
+    playlist: NavidromePlaylistEntity,
+    isSyncing: Boolean,
+    canDelete: Boolean,
+    onClick: () -> Unit,
+    onSync: () -> Unit,
+    onDelete: () -> Unit
+) {
+    MediaRow(
+        coverModel = playlist.coverArtId?.let { "navidrome_cover://$it" },
+        title = playlist.name,
+        subtitle = stringResource(R.string.dash_song_count, playlist.songCount),
+        onClick = onClick
+    ) {
+        IconButton(onClick = onSync, enabled = !isSyncing) {
             Icon(
-                imageVector = if (checked) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                contentDescription = null,
-                modifier = Modifier.size(26.dp),
-                tint = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                Icons.Rounded.Sync,
+                contentDescription = stringResource(R.string.cd_sync),
+                modifier = Modifier.size(20.dp)
             )
         }
-    }
-}
-
-@Composable
-private fun SongCard(
-    song: Song,
-    cardShape: AbsoluteSmoothCornerShape
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = cardShape,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        )
-    ) {
-        Row(
-            modifier = Modifier
-                .padding(12.dp)
-                .fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center
-            ) {
-                if (song.albumArtUriString != null) {
-                    SmartImage(
-                        model = song.albumArtUriString,
-                        contentDescription = song.title,
-                        contentScale = ContentScale.Crop,
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    Icon(
-                        Icons.Rounded.MusicNote,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
-            }
-
-            Spacer(Modifier.width(12.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = song.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontFamily = RoundedSans,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = song.artist,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = RoundedSans,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+        if (canDelete) {
+            IconButton(onClick = onDelete) {
+                Icon(
+                    Icons.Rounded.Delete,
+                    contentDescription = stringResource(R.string.cd_remove),
+                    modifier = Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
     }
 }
 
+/** Flat row with a square cover, shared by playlists and their songs. */
 @Composable
-private fun PlaylistCard(
-    playlist: NavidromePlaylistEntity,
-    onSyncClick: () -> Unit,
-    onDeleteClick: () -> Unit,
-    onClick: () -> Unit,
-    cardShape: AbsoluteSmoothCornerShape,
-    isSyncing: Boolean,
-    canDelete: Boolean
+private fun MediaRow(
+    coverModel: String?,
+    title: String,
+    subtitle: String,
+    onClick: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {}
 ) {
-    Card(
+    val coverShape = RoundedCornerShape(8.dp)
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
-        shape = cardShape,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        )
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
+        Box(
             modifier = Modifier
-                .padding(12.dp)
-                .fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+                .size(52.dp)
+                .clip(coverShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center
-            ) {
-                if (playlist.coverArtId != null) {
-                    SmartImage(
-                        model = "navidrome_cover://${playlist.coverArtId}",
-                        contentDescription = playlist.name,
-                        contentScale = ContentScale.Crop,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    Icon(
-                        Icons.Rounded.MusicNote,
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
-            }
-
-            Spacer(Modifier.width(12.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = playlist.name,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontFamily = RoundedSans,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+            if (coverModel != null) {
+                SmartImage(
+                    model = coverModel,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    shape = coverShape,
+                    modifier = Modifier.fillMaxSize()
                 )
-                Text(
-                    text = stringResource(R.string.dash_song_count, playlist.songCount),
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = RoundedSans,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            FilledTonalIconButton(
-                onClick = onSyncClick,
-                enabled = !isSyncing,
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            ) {
+            } else {
                 Icon(
-                    Icons.Rounded.Sync,
-                    contentDescription = stringResource(R.string.cd_sync),
-                    modifier = Modifier.size(20.dp)
+                    Icons.Rounded.MusicNote,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-            }
-
-            if (canDelete) {
-                Spacer(Modifier.width(8.dp))
-
-                FilledTonalIconButton(
-                    onClick = onDeleteClick,
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer
-                    )
-                ) {
-                    Icon(
-                        Icons.Rounded.Delete,
-                        contentDescription = stringResource(R.string.cd_remove),
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
             }
         }
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontFamily = RoundedSans,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            SecondaryText(subtitle)
+        }
+        actions()
     }
 }

@@ -93,6 +93,8 @@ class NavidromeDashboardViewModel @Inject constructor(
                     WorkInfo.State.SUCCEEDED -> {
                         _isSyncing.value = false
                         _syncProgress.value = null
+                        // The last progress message would otherwise stay on screen.
+                        _syncMessage.value = null
                         _librarySelectionNeedsSync.value = false
                     }
                     WorkInfo.State.FAILED -> {
