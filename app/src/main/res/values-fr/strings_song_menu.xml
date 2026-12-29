@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="song_menu_like">Ajouter aux titres likés</string>
+    <string name="song_menu_unlike">Retirer des titres likés</string>
+    <string name="song_menu_add_to_playlist">Ajouter à une playlist</string>
+    <string name="song_menu_play_next">Lire ensuite</string>
+    <string name="song_menu_view_album">Voir l\'album</string>
+    <string name="song_menu_view_artist">Voir l\'artiste</string>
+    <string name="song_menu_edit">Modifier les infos</string>
+    <string name="song_menu_info">Infos</string>
+</resources>

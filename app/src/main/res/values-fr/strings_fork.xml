@@ -7,4 +7,14 @@
     <string name="action_start_radio">Lancer la radio</string>
     <string name="radio_unavailable">Aucun titre similaire trouvé sur le serveur</string>
     <string name="radio_queue_name">Radio · %1$s</string>
+    <string name="home_greeting_morning">Bonjour</string>
+    <string name="home_greeting_afternoon">Bon après-midi</string>
+    <string name="home_greeting_evening">Bonsoir</string>
+    <string name="home_section_for_you">Fait pour vous</string>
+    <string name="home_section_your_playlists">Vos playlists</string>
+    <string name="home_see_all">Tout voir</string>
+    <plurals name="home_song_count">
+        <item quantity="one">%d titre</item>
+        <item quantity="other">%d titres</item>
+    </plurals>
 </resources>
