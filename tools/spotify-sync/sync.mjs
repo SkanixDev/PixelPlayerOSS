@@ -1,6 +1,6 @@
 // Mirrors a user's Spotify playlists and liked songs into Navidrome. Tracks are searched through
 // octo-fiesta, which downloads the ones the library lacks. Spotify is the source of truth: a
-// synced playlist ("♫ name") is rewritten to match it.
+// synced playlist is rewritten to match it, and takes its cover.
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -23,7 +23,8 @@ const DRY_RUN = env.DRY_RUN === 'true';
 const RUN_ONCE = env.RUN_ONCE === 'true';
 
 const SPOTIFY = 'https://api.spotify.com/v1';
-export const PREFIX = '♫ ';
+// Synced playlists used to carry this prefix; they are renamed on the next run.
+const LEGACY_PREFIX = '♫ ';
 export const LIKED = 'Titres likés';
 const WRITE_CHUNK = 200;
 const SEARCH_PAUSE_MS = 300;
@@ -256,16 +257,30 @@ async function libraryPlaylists() {
   return answer.playlists?.playlist ?? [];
 }
 
+const marker = (key) => `spotify-sync:${key}`;
+
+/**
+ * The playlist this source was already written to. A bare name is never enough: a playlist made
+ * by hand with the same name as a Spotify one must not be overwritten.
+ */
+export function findTarget(existing, entry, key, name) {
+  return existing.find((playlist) => playlist.id === entry.navidromeId)
+    ?? existing.find((playlist) => playlist.comment === marker(key))
+    ?? existing.find((playlist) => playlist.name === `${LEGACY_PREFIX}${name}`);
+}
+
 /** Makes the Navidrome playlist hold exactly [ids]. Never empties one. */
-async function writePlaylist(entry, name, ids) {
+async function writePlaylist(entry, key, name, ids) {
   if (DRY_RUN || ids.length === 0) return;
   const existing = await libraryPlaylists();
-  let target = existing.find((playlist) => playlist.id === entry.navidromeId)
-    ?? existing.find((playlist) => playlist.name === name);
+  let target = findTarget(existing, entry, key, name);
   if (target) {
     const answer = await subsonic(LIBRARY_URL, 'getPlaylist', { id: target.id });
     const current = (answer.playlist.entry ?? []).map((song) => song.id);
     entry.navidromeId = target.id;
+    if (target.comment !== marker(key)) {
+      await subsonic(LIBRARY_URL, 'updatePlaylist', { playlistId: target.id, comment: marker(key) });
+    }
     if (sameList(current, ids) && target.name === name) return;
     if (target.name !== name) {
       await subsonic(LIBRARY_URL, 'updatePlaylist', { playlistId: target.id, name });
@@ -277,8 +292,10 @@ async function writePlaylist(entry, name, ids) {
     const answer = await subsonic(LIBRARY_URL, 'createPlaylist', {
       name, songId: ids.slice(0, WRITE_CHUNK),
     });
-    target = answer.playlist ?? (await libraryPlaylists()).find((playlist) => playlist.name === name);
+    target = answer.playlist
+      ?? (await libraryPlaylists()).findLast((playlist) => playlist.name === name);
     entry.navidromeId = target.id;
+    await subsonic(LIBRARY_URL, 'updatePlaylist', { playlistId: target.id, comment: marker(key) });
   }
   for (let start = WRITE_CHUNK; start < ids.length; start += WRITE_CHUNK) {
     await subsonic(LIBRARY_URL, 'updatePlaylist', {
@@ -286,6 +303,48 @@ async function writePlaylist(entry, name, ids) {
     });
   }
 }
+
+// --- Covers -----------------------------------------------------------------------------------
+
+// Subsonic cannot set a playlist's image: this goes through Navidrome's own API.
+let libraryToken = '';
+
+async function libraryLogin() {
+  const response = await fetch(`${LIBRARY_URL}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: USER, password: PASSWORD }),
+  });
+  if (!response.ok) throw new Error(`Navidrome login HTTP ${response.status}`);
+  libraryToken = (await response.json()).token;
+}
+
+/** Gives the Navidrome playlist the Spotify image, once per image. */
+async function writeCover(entry, image) {
+  if (DRY_RUN || !image || !entry.navidromeId) return;
+  // The query of a Spotify image address is a signature that changes between calls.
+  const cover = `${entry.navidromeId} ${image.split('?')[0]}`;
+  if (entry.cover === cover) return;
+  const source = await fetch(image);
+  if (!source.ok) throw new Error(`image HTTP ${source.status}`);
+  const form = new FormData();
+  form.append('image', await source.blob(), 'cover');
+  if (!libraryToken) await libraryLogin();
+  const upload = () => fetch(`${LIBRARY_URL}/api/playlist/${entry.navidromeId}/image`, {
+    method: 'POST',
+    headers: { 'X-ND-Authorization': `Bearer ${libraryToken}` },
+    body: form,
+  });
+  let response = await upload();
+  if (response.status === 401) {
+    await libraryLogin();
+    response = await upload();
+  }
+  if (!response.ok) throw new Error(`upload HTTP ${response.status}`);
+  entry.cover = cover;
+}
+
+// --- Playlists --------------------------------------------------------------------------------
 
 async function syncPlaylist(source, name, state, budget, save) {
   const entry = state.playlists[source.key] ??= {};
@@ -310,7 +369,12 @@ async function syncPlaylist(source, name, state, budget, save) {
     }
   }
   const unique = [...new Set(ids)];
-  await writePlaylist(entry, name, unique);
+  await writePlaylist(entry, source.key, name, unique);
+  try {
+    await writeCover(entry, source.image);
+  } catch (error) {
+    log(`  cover not set for ${name}: ${error.message}`);
+  }
   if (source.key === 'liked') await star(unique, entry);
   log(`${name}: ${unique.length}/${tracks.length} tracks`);
   await save();
@@ -333,6 +397,7 @@ async function sources() {
       key: playlist.id,
       name: playlist.name,
       snapshot: playlist.snapshot_id,
+      image: playlist.images?.[0]?.url,
       path: `/playlists/${playlist.id}/items?limit=50`,
     }));
   return [{ key: 'liked', name: LIKED, path: '/me/tracks?limit=50' }, ...playlists];
@@ -343,7 +408,7 @@ export function playlistNames(list) {
   const count = {};
   return list.map(({ name }) => {
     count[name] = (count[name] ?? 0) + 1;
-    return `${PREFIX}${name}${count[name] > 1 ? ` (${count[name]})` : ''}`;
+    return `${name}${count[name] > 1 ? ` (${count[name]})` : ''}`;
   });
 }
 

@@ -90,6 +90,7 @@ class NavidromeRepository @Inject constructor(
         private const val NAVIDROME_PARENT_DIRECTORY = "/Cloud/Navidrome"
         private const val NAVIDROME_GENRE = GenreParser.NAVIDROME_PLACEHOLDER
         private const val NAVIDROME_PLAYLIST_PREFIX = "navidrome_playlist:"
+        private const val NAVIDROME_COVER_PREFIX = "navidrome_cover://"
         private const val SERVER_SEARCH_SONG_LIMIT = 50
         private const val SERVER_SEARCH_ALBUM_LIMIT = 20
         private const val SERVER_SEARCH_ARTIST_LIMIT = 10
@@ -1193,11 +1194,19 @@ class NavidromeRepository @Inject constructor(
                 }.first()
             }
 
+            val serverCover = dao.getPlaylistById(navidromePlaylistId)?.coverArtId
+                ?.takeIf { it.isNotBlank() }
+                ?.let { "$NAVIDROME_COVER_PREFIX$it" }
+            // An image picked in the app wins over the server's one.
+            val localCover = existingPlaylist?.coverImageUri
+                ?.takeUnless { it.startsWith(NAVIDROME_COVER_PREFIX) }
+
             if (existingPlaylist != null) {
                 playlistPreferencesRepository.updatePlaylist(
                     existingPlaylist.copy(
                         name = playlistName,
                         songIds = unifiedSongIds,
+                        coverImageUri = localCover ?: serverCover,
                         lastModified = System.currentTimeMillis(),
                         source = "NAVIDROME"
                     )
@@ -1207,6 +1216,7 @@ class NavidromeRepository @Inject constructor(
                 playlistPreferencesRepository.createPlaylist(
                     name = playlistName,
                     songIds = unifiedSongIds,
+                    coverImageUri = serverCover,
                     customId = appPlaylistId,
                     source = "NAVIDROME"
                 )
