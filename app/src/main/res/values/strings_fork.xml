@@ -18,4 +18,8 @@
         <item quantity="one">%d song</item>
         <item quantity="other">%d songs</item>
     </plurals>
+    <string name="playlist_download_progress">%1$d of %2$d downloaded</string>
+    <string name="playlist_cancel_download">Cancel download</string>
+    <string name="playlist_remove_downloads">Remove downloads</string>
+    <string name="playlist_remove_downloads_body">The songs stay on your server. A song shared with another playlist is removed from the device too.</string>
 </resources>

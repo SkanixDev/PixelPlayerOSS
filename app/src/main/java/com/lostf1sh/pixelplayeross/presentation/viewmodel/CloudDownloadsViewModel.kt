@@ -1,5 +1,8 @@
 package com.lostf1sh.pixelplayeross.presentation.viewmodel
 
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.Job
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -56,6 +59,21 @@ class CloudDownloadsViewModel @Inject constructor(
             initialValue = CloudDownloadsUiState()
         )
 
+    private var enqueueJob: Job? = null
+
+    /** Removes the downloads of [songs]; with [onlyActive], finished ones are kept. */
+    fun removeSongs(songs: List<Song>, onlyActive: Boolean) {
+        val uris = songs.mapTo(HashSet()) { it.contentUriString }
+        viewModelScope.launch {
+            // Or the songs still waiting to be queued would start after the cancel.
+            enqueueJob?.cancelAndJoin()
+            repository.observeAll().first()
+                .filter { it.sourceUri in uris }
+                .filter { !onlyActive || it.status != OfflineDownloadStatus.COMPLETE }
+                .forEach { repository.remove(it.sourceUri) }
+        }
+    }
+
     fun remove(download: OfflineDownload) {
         viewModelScope.launch { repository.remove(download.sourceUri) }
     }
@@ -68,6 +86,6 @@ class CloudDownloadsViewModel @Inject constructor(
     fun downloadSelected(songs: List<Song>) {
         val cloudSongs = CloudOfflineRepository.downloadCandidates(songs)
         if (cloudSongs.isEmpty()) return
-        viewModelScope.launch { repository.enqueueAll(cloudSongs) }
+        enqueueJob = viewModelScope.launch { repository.enqueueAll(cloudSongs) }
     }
 }
