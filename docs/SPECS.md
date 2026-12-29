@@ -3,12 +3,24 @@
 Ordre de réalisation : radio → sync Spotify → playlists dynamiques → refonte graphique.
 La home se construit pendant la refonte, pour ne pas la dessiner deux fois.
 
+## État au 29/12/2026
+
+| Sujet | État | Reste à faire |
+| --- | --- | --- |
+| Radio d'un titre | fait, testé sur le téléphone | tester la lecture aléatoire pendant une radio |
+| Sync Spotify | en service | voir « Suivi » en section 2 |
+| Weekly Jams / Exploration | en service (`listenbrainz-sync`) | — |
+| Pi géré depuis le dépôt | fait | — |
+| Playlists « ✦ » (découverte, thèmes) | prototype de découverte seulement | prochaine étape |
+| Refonte graphique et home | à faire | — |
+| Connect et jams | étudié, rien de codé | à placer dans l'ordre |
+
 ## Architecture
 
 ```
-Spotify ──> [spotify-sync]  ┐
-ListenBrainz ──> [curator]  ├─> octo-fiesta ──> Navidrome ──> app, autres clients
-                            ┘         └─> Deezer
+Spotify ──────> [spotify-sync]       ┐
+ListenBrainz ─> [listenbrainz-sync]  ├─> octo-fiesta ──> Navidrome ──> app, autres clients
+Deezer, goûts > [curator] (à faire)  ┘         └─> Deezer
 ```
 
 Règle : ce qui doit tourner sans le téléphone vit sur le Pi et produit des playlists Navidrome.
@@ -16,6 +28,10 @@ Ce qui réagit à un geste (radio, home) vit dans l'app.
 
 Contraintes du Pi 4 : 2 Go de RAM (environ 1,3 Go libres), 4 cœurs ARM, 268 Go libres,
 environ 1 500 titres (4,5 Go) au 28/12/2026.
+
+**Déploiement.** La config du Pi est dans `deploy/`, le code des services dans `tools/`. Le Pi
+suit `main` dans un clone ; mise à jour avec `repo/deploy/update.sh` (voir `deploy/README.md`).
+Les secrets (`.env`), la musique, les données et les états restent sur le Pi. Le dépôt est public.
 
 ---
 
@@ -81,7 +97,15 @@ développement ; à vérifier au premier essai.
   correspondances.
 - « Titres likés » → étoiles Navidrome, en plus d'une playlist.
 
-**Côté app** : rafraîchir les playlists (sans resync complète) à l'ouverture de la
+**Suivi**
+- Une playlist n'apparaît qu'une fois entièrement traitée : l'écrire au fur et à mesure.
+- « IShowSpeed - Champions » reste « not scanned yet » à chaque passage : correspondance à
+  corriger après téléchargement.
+- « Adagio For TRON » : téléchargement refusé (HTTP 500).
+- 200 téléchargements au maximum par passage.
+- Les playlists éditoriales de Spotify et celles des autres utilisateurs ne sont pas lisibles.
+
+**Côté app** (à faire) : rafraîchir les playlists (sans resync complète) à l'ouverture de la
 bibliothèque ; aujourd'hui elles peuvent avoir 24 h de retard.
 
 **Critères d'acceptation** : un ajout dans Spotify est visible dans l'app en moins d'une heure
@@ -92,33 +116,47 @@ téléchargement.
 
 ## 3. Playlists dynamiques
 
+**But.** Comme sur Spotify : des playlists à thème (pluie, sport…) et de découverte, bonnes,
+variées et souvent renouvelées.
+
 **Où.** Service `curator` sur le Pi ; il écrit des playlists Navidrome préfixées « ✦ ».
+
+**Déjà là.** `listenbrainz-sync` importe « Weekly Jams » (titres déjà écoutés) et « Weekly
+Exploration » (jamais écoutés, avec parfois des tubes).
 
 | Playlist | Rythme | Contenu |
 | --- | --- | --- |
-| Daily Mix 1 à 3 | chaque nuit | 30 titres par famille d'écoute, ~80 % connus, ~20 % nouveaux |
-| Découverte de la semaine | lundi | 30 titres jamais écoutés |
-| Sport | chaque semaine | 45 min d'énergie haute, montée puis retour au calme |
-| À la demande | manuel (v2) | une phrase : « soirée calme années 80 » |
+| ✦ Découverte | chaque semaine | 30 titres : sorties de mes artistes et petits artistes proches |
+| ✦ Thèmes (Pluie, Sport…) | chaque semaine, en partie | 30 titres selon une phrase d'ambiance et mes goûts |
+| ✦ Daily Mix 1 à 3 | chaque nuit | ~80 % connus, ~20 % nouveaux |
+| À la demande | manuel (v2) | un thème tapé dans l'app |
 
-### Rôle de l'IA
-- **Curateur (LLM, API Claude).** Reçoit l'historique ListenBrainz et la liste des titres
-  (artiste, titre, genre, année, BPM, énergie). Compose les playlists, les nomme, et propose des
-  titres hors bibliothèque, résolus ensuite par octo-fiesta. Un titre introuvable est ignoré :
-  rien n'est inventé dans la playlist.
-- **Analyse audio.** Un script calcule BPM et énergie à partir des fichiers du Pi, ce qui
-  comble l'absence de BPM en streaming pour tout titre téléchargé.
-  [AudioMuse-AI](https://github.com/NeptuneHub/AudioMuse-AI/blob/main/docs/HARDWARE.md) ferait
-  plus, mais demande 8 Go de RAM.
-- **Sans clé API** : repli sur des règles (genres, historique, recommandations ListenBrainz).
+Un thème = une ligne : nom et description (« pluie : calme, mélancolique, un peu de rap posé »).
 
-**Coût.** Une clé API Claude, facturée à l'usage et séparée d'un abonnement Claude. Montant à
-mesurer au premier essai ; plafond mensuel à fixer.
+### Fabrication
+1. **Profil** : historique ListenBrainz, titres et playlists Spotify.
+2. **Candidats** : titres proposés par Claude pour le thème, playlists publiques Deezer (qualité
+   très variable), sorties et artistes proches (Deezer), recommandations ListenBrainz.
+3. **Vérification** : chaque titre doit exister sur Deezer ; un titre inventé est écarté.
+4. **Tri par Claude** selon le thème et les goûts : environ 30 titres, ordonnés.
+5. **Publication** : téléchargement par octo-fiesta, puis playlist Navidrome.
 
-**Vie privée.** L'historique et la liste des titres sont envoyés à l'API.
+### Décisions et contraintes
+- **Claude Code plutôt qu'une clé API** : `claude setup-token`, puis `claude -p` dans un script,
+  décompté des limites de l'abonnement. À vérifier : tient-il sur le Pi (2 Go) ? Sinon sur le PC.
+- **Sport** : Claude n'écoute pas les morceaux ; un script sur le Pi mesurera tempo et énergie.
+  [AudioMuse-AI](https://github.com/NeptuneHub/AudioMuse-AI/blob/main/docs/HARDWARE.md) demande
+  trop de RAM (8 Go).
+- **Vie privée** : l'historique et les titres sont envoyés à Claude.
 
-**Critères d'acceptation** : playlists présentes chaque matin ; pas de titre répété d'un jour à
-l'autre dans un même mix sur 7 jours (hors favoris) ; une panne garde la version précédente.
+### Prototype
+`tools/discovery/discover.mjs` affiche des candidats de découverte sans rien télécharger.
+Premier essai : sorties jugées pertinentes par l'assistant, découvertes inégales (très rap).
+
+**Prochaine étape** : un thème d'essai, liste relue avant tout téléchargement.
+
+**Critères d'acceptation** : playlists à jour au rythme prévu ; pas de répétition d'une version
+à l'autre (hors favoris) ; une panne garde la version précédente.
 
 ---
 
@@ -232,7 +270,6 @@ Ces clients n'apparaîtront pas comme appareils Connect.
 ---
 
 ## Questions ouvertes
-- Clé API Claude pour le curateur, et quel plafond mensuel ?
-- Spotify : toutes les playlists, ou une sélection ?
+- Thèmes : lesquels au départ, et lequel tester en premier ?
 - Refonte : garder les couleurs tirées du fond d'écran Android, ou un thème fixe ?
 - Connect : le contrôle depuis le PC est-il nécessaire dès le début ? Jams : avec qui, et depuis où ?
