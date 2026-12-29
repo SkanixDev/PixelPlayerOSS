@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bestMatch, normalize, playlistNames, toTrack } from './sync.mjs';
+import { bestMatch, normalize, findTarget, playlistNames, toTrack } from './sync.mjs';
 
 const track = { title: 'One More Time', artists: ['Daft Punk'], seconds: 320, isrc: 'GBDUW0000053' };
 const song = (id, extra = {}) => ({ id, title: 'One More Time', artist: 'Daft Punk', duration: 320, ...extra });
@@ -34,5 +34,15 @@ test('playlist entries are read in both Spotify shapes, skipping local files and
 });
 
 test('playlists sharing a name are numbered', () => {
-  assert.deepEqual(playlistNames([{ name: 'Mix' }, { name: 'Mix' }]), ['♫ Mix', '♫ Mix (2)']);
+  assert.deepEqual(playlistNames([{ name: 'Mix' }, { name: 'Mix' }]), ['Mix', 'Mix (2)']);
+});
+
+test('a playlist made by hand is never taken over by its name', () => {
+  const mine = { id: '1', name: 'Mix' };
+  const legacy = { id: '2', name: '♫ Mix' };
+  const marked = { id: '3', name: 'Renamed', comment: 'spotify-sync:abc' };
+  assert.equal(findTarget([mine], {}, 'abc', 'Mix'), undefined);
+  assert.equal(findTarget([mine, legacy], {}, 'abc', 'Mix'), legacy);
+  assert.equal(findTarget([mine, legacy, marked], {}, 'abc', 'Mix'), marked);
+  assert.equal(findTarget([mine, marked], { navidromeId: '1' }, 'abc', 'Mix'), mine);
 });

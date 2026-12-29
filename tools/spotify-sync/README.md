@@ -1,6 +1,6 @@
 # spotify-sync
 
-Mirrors your Spotify playlists and liked songs into Navidrome, as playlists named `♫ …`.
+Mirrors your Spotify playlists and liked songs into Navidrome, as playlists of the same name, with their Spotify cover.
 Missing tracks are downloaded through octo-fiesta. Spotify is the source of truth: edit synced
 playlists there, not in the app.
 
