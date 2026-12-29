@@ -151,7 +151,88 @@ Puis jetons communs (espacements, formes, couleurs) et passage écran par écran
 
 ---
 
+## 5. Connect et jams
+
+**Statut** : à discuter, rien n'est codé. Vérifié le 29/12/2026 dans le code et les docs, sans
+essai réel. Sa place dans l'ordre de réalisation reste à choisir.
+
+**But.** Voir et contrôler la lecture d'un appareil depuis un autre (PixelPlayer, Feishin),
+transférer la lecture, puis écouter à plusieurs.
+
+### Ce qui existe
+
+| Brique | Permet | Ne permet pas |
+| --- | --- | --- |
+| Navidrome 0.66 : `savePlayQueue` / `getPlayQueue` | une file et sa position, partagées par compte | prévenir les autres appareils ; garder les titres externes (écartés à la relecture) |
+| Navidrome : `getNowPlaying` + `reportPlayback` | voir qui joue quoi, à quelle position | commander un appareil |
+| Navidrome : jukebox, plugins | jouer sur la sortie audio du Pi | servir de relais entre clients |
+| PixelPlayer | envoie déjà `reportPlayback` (toutes les 30 s en lecture) | n'utilise pas la file du serveur ; pas de liaison entre appareils |
+| Feishin de bureau : télécommande (port 4333, WebSocket + mot de passe) | lecture, pause, suivant, position, volume, file | désactivée par défaut ; absente de la version web ; pas de sélecteur d'appareils |
+| Feishin : sauvegarde automatique de la file | envoie la file au serveur | la reprendre seul (« Restaurer » est manuel) |
+| octo-fiesta | relaie file et `getNowPlaying` à Navidrome | rien de propre à Connect |
+
+Aucune extension OpenSubsonic ne couvre la télécommande. Projets proches :
+[listen-together](https://github.com/alsoGAMER/listen-together) et
+[navidrome-jam](https://github.com/zhiganov/navidrome-jam) (serveurs de salons, non intégrés à
+Feishin ni à PixelPlayer), Orbit dans [Psysonic](https://github.com/Psysonic/psysonic).
+Feishin a une demande ouverte de reprise entre appareils
+([#2548](https://github.com/jeffvli/feishin/issues/2548)).
+
+### Options
+
+| Option | Résultat | À modifier | Effort |
+| --- | --- | --- | --- |
+| A. Reprise seule | « Reprendre ici », sans télécommande, titres de la bibliothèque seulement | PixelPlayer | petit |
+| B. PixelPlayer télécommande Feishin | téléphone → PC uniquement | PixelPlayer | petit à moyen |
+| C. Relais sur le Pi (recommandé) | appareils visibles, contrôle, transfert, puis jams | service `connect`, PixelPlayer, adaptateur Feishin | gros |
+| D. C + fork de Feishin | idem, avec sélecteur d'appareils sur le PC | en plus : un fork à maintenir | très gros |
+
+### Recommandation : C, par étapes, sans fork au départ
+
+1. **Relais `connect`** dans le compose du Pi, derrière `octo-proxy` : liste des appareils d'un
+   compte, état de lecture, commandes, file (identifiants de titres, externes compris).
+   Authentification par le compte Navidrome.
+2. **PixelPlayer** s'y connecte depuis le service de lecture : sélecteur d'appareils, contrôle à
+   distance, transfert.
+3. **Feishin sans modification** : un adaptateur relie sa télécommande au relais. À tester : le
+   transfert d'une file longue, car la télécommande n'ajoute qu'un titre par commande.
+4. **Contrôle depuis le PC** : une page web servie par le relais ; fork de Feishin seulement si
+   elle ne suffit pas.
+5. **Jams** : des salons dans le même relais. L'hôte commande, chaque appareil lit son propre
+   flux et se recale.
+
+### Jam invité par QR code
+
+L'hôte affiche un QR code ; l'ami ouvre une page web (iPhone ou Android), cherche un titre et
+l'ajoute à la file. Ni application ni compte.
+
+- La musique sort de l'appareil de l'hôte ; l'invité voit la file et propose la suite.
+- Le relais donne à l'invité un jeton limité au salon, expiré à la fin du jam. L'invité n'a
+  jamais accès au compte Navidrome.
+- Sur le Wi-Fi de la maison : rien à exposer. Ailleurs : publier la seule page invité (par
+  exemple avec Tailscale Funnel).
+- Limiter les ajouts par invité : un titre externe déclenche un téléchargement sur le Pi.
+
+### Amis sur iPhone
+
+PixelPlayer reste Android. Pour écouter la bibliothèque, un client Subsonic iOS suffit (par
+exemple Amperfy ou Arpeggi, non testés ici) avec un compte Navidrome par ami et un accès au Pi.
+Ces clients n'apparaîtront pas comme appareils Connect.
+
+### Limites à accepter
+
+- Un téléphone dont l'app est fermée et sans lecture n'est pas joignable (Android), sauf
+  service permanent avec notification.
+- Le PC n'est visible que si Feishin est ouvert.
+- Jams à distance avec lecture sur plusieurs appareils : les invités ont besoin d'un compte Navidrome et d'un accès au Pi (Tailscale
+  ou exposition publique).
+- En jam, quelques centaines de millisecondes d'écart sont normales : pas de multiroom
+  synchrone dans la même pièce.
+
+---
+
 ## Questions ouvertes
 - Clé API Claude pour le curateur, et quel plafond mensuel ?
 - Spotify : toutes les playlists, ou une sélection ?
 - Refonte : garder les couleurs tirées du fond d'écran Android, ou un thème fixe ?
+- Connect : le contrôle depuis le PC est-il nécessaire dès le début ? Jams : avec qui, et depuis où ?
