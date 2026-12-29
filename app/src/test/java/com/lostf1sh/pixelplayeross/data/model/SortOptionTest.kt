@@ -164,4 +164,10 @@ class SortOptionTest {
     private val allOptions: List<SortOption>
         get() = SortOption.SONGS + SortOption.ALBUMS + SortOption.ARTISTS +
             SortOption.PLAYLISTS + SortOption.FOLDERS + SortOption.FOLDER_SONGS + SortOption.LIKED
+
+    @Test
+    fun playlistOrder_flipsBothWays() {
+        assertEquals(SortOption.PlaylistOrderReversed, SortOption.PlaylistOrder.flipDirection())
+        assertEquals(SortOption.PlaylistOrder, SortOption.PlaylistOrderReversed.flipDirection())
+    }
 }

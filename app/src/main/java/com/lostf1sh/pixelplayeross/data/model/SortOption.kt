@@ -24,6 +24,22 @@ sealed class SortOption(
         displayName = "Default Order",
         methodLabelRes = R.string.sort_method_default_order
     )
+    // A playlist's own order, which can be read from either end. The library song list has no
+    // such order, so it keeps SongDefaultOrder.
+    object PlaylistOrder : SortOption(
+        storageKey = "playlist_order",
+        displayName = "Default Order",
+        methodLabelRes = R.string.sort_method_default_order,
+        methodKey = "playlist_order",
+        direction = SortDirection.Ascending
+    )
+    object PlaylistOrderReversed : SortOption(
+        storageKey = "playlist_order_reversed",
+        displayName = "Default Order (Reversed)",
+        methodLabelRes = R.string.sort_method_default_order,
+        methodKey = "playlist_order",
+        direction = SortDirection.Descending
+    )
     object SongTitleAZ : SortOption(
         storageKey = "song_title_az",
         displayName = "Title (A-Z)",
@@ -527,6 +543,11 @@ sealed class SortOption(
             )
         }
 
+        /** Sorts offered inside a playlist. */
+        val PLAYLIST_SONGS: List<SortOption> by lazy {
+            listOf(PlaylistOrder, PlaylistOrderReversed) + (SONGS - SongDefaultOrder)
+        }
+
         val ALBUMS: List<SortOption> by lazy {
             listOf(
                 AlbumTitleAZ,
@@ -610,7 +631,7 @@ sealed class SortOption(
         }
 
         private val ALL: List<SortOption> by lazy {
-            SONGS + ALBUMS + ARTISTS + PLAYLISTS + FOLDERS + FOLDER_SONGS + LIKED + GENRES
+            SONGS + listOf(PlaylistOrder, PlaylistOrderReversed) + ALBUMS + ARTISTS + PLAYLISTS + FOLDERS + FOLDER_SONGS + LIKED + GENRES
         }
 
         private val defaultOptionByMethodKey: Map<String, SortOption> by lazy {

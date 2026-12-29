@@ -695,12 +695,22 @@ class PlaylistViewModel @Inject constructor(
     fun sortPlaylistSongs(sortOption: SortOption) {
         val playlistId = _uiState.value.currentPlaylistDetails?.id
 
-        if (sortOption == SortOption.SongDefaultOrder) {
+        // Both directions of the playlist's own order restart from the stored one, since the
+        // songs on screen may be sorted some other way.
+        if (sortOption == SortOption.PlaylistOrder || sortOption == SortOption.PlaylistOrderReversed) {
             if (playlistId != null) {
+                val mode = if (sortOption == SortOption.PlaylistOrder) {
+                    PlaylistSongsOrderMode.Manual
+                } else {
+                    PlaylistSongsOrderMode.Sorted(sortOption)
+                }
+                _uiState.update {
+                    it.copy(playlistOrderModes = it.playlistOrderModes + (playlistId to mode))
+                }
                 viewModelScope.launch {
                     playlistPreferencesRepository.setPlaylistSongOrderMode(
                         playlistId,
-                        MANUAL_ORDER_MODE
+                        if (mode is PlaylistSongsOrderMode.Manual) MANUAL_ORDER_MODE else sortOption.storageKey
                     )
                     loadPlaylistDetails(playlistId)
                 }
@@ -854,6 +864,7 @@ class PlaylistViewModel @Inject constructor(
                     .thenBy { it.title.lowercase() }
                     .thenBy { it.id }
             )
+            SortOption.PlaylistOrderReversed -> songs.asReversed()
             else -> songs
         }
     }
@@ -862,7 +873,7 @@ class PlaylistViewModel @Inject constructor(
         return if (value == MANUAL_ORDER_MODE) {
             PlaylistSongsOrderMode.Manual
         } else {
-            val option = SortOption.fromStorageKey(value, SortOption.SONGS, SortOption.SongTitleAZ)
+            val option = SortOption.fromStorageKey(value, SortOption.PLAYLIST_SONGS, SortOption.SongTitleAZ)
             PlaylistSongsOrderMode.Sorted(option)
         }
     }

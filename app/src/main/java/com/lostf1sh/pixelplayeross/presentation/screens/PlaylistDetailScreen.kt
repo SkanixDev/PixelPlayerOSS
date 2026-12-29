@@ -1175,7 +1175,7 @@ fun PlaylistDetailScreen(
         val isManualMode = uiState.playlistSongsOrderMode is PlaylistSongsOrderMode.Manual
         val rawOption = uiState.currentPlaylistSongsSortOption
         val currentSortOption = if (isManualMode) {
-            SortOption.SongDefaultOrder
+            SortOption.PlaylistOrder
         } else if (currentPlaylist != null) {
             rawOption
         } else {
@@ -1183,7 +1183,8 @@ fun PlaylistDetailScreen(
         }
 
         val songSortOptions = persistentListOf(
-            SortOption.SongDefaultOrder,
+            SortOption.PlaylistOrder,
+            SortOption.PlaylistOrderReversed,
             SortOption.SongTitleAZ,
             SortOption.SongTitleZA,
             SortOption.SongArtist,
