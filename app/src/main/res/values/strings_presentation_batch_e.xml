@@ -52,4 +52,6 @@
     <string name="presentation_batch_e_cd_visible">Visible</string>
     <string name="presentation_batch_e_cd_hidden">Hidden</string>
 
+    <string name="presentation_batch_e_queue_screen_title">Queue</string>
+    <string name="presentation_batch_e_now_playing">Now playing</string>
 </resources>
