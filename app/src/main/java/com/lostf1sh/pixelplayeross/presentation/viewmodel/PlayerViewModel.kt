@@ -55,7 +55,9 @@ import com.lostf1sh.pixelplayeross.data.preferences.LibraryNavigationMode
 import com.lostf1sh.pixelplayeross.data.preferences.NavBarStyle
 import com.lostf1sh.pixelplayeross.data.preferences.FullPlayerLoadingTweaks
 import com.lostf1sh.pixelplayeross.data.preferences.AlbumArtPaletteStyle
+import com.lostf1sh.pixelplayeross.data.preferences.LibraryHistoryRepository
 import com.lostf1sh.pixelplayeross.data.preferences.ThemePreferencesRepository
+import com.lostf1sh.pixelplayeross.presentation.library.resolvePlayedLibraryKey
 import com.lostf1sh.pixelplayeross.data.preferences.UserPreferencesRepository
 import com.lostf1sh.pixelplayeross.data.preferences.AlbumArtQuality
 import com.lostf1sh.pixelplayeross.data.preferences.ThemePreference
@@ -307,7 +309,8 @@ class PlayerViewModel @Inject constructor(
     private val mediaControllerFactory: com.lostf1sh.pixelplayeross.data.media.MediaControllerFactory,
     private val dispatchers: DispatcherProvider,
     private val navidromeRepository: NavidromeRepository,
-    private val radioRequests: RadioRequests
+    private val radioRequests: RadioRequests,
+    private val libraryHistoryRepository: LibraryHistoryRepository
 ) : ViewModel() {
 
     private val _playerUiState = MutableStateFlow(PlayerUiState())
@@ -2005,6 +2008,7 @@ class PlayerViewModel @Inject constructor(
                 if (playlistId != null && !isRadioTag(playlistId) && queueName != "None") {
                     appShortcutManager.updateLastPlaylistShortcut(playlistId, queueName)
                 }
+                recordLibraryPlay(playbackContext, queueName, playlistId)
             }
         } else {
             if (isVoluntaryPlay) incrementSongScore(song)
@@ -3121,6 +3125,17 @@ class PlayerViewModel @Inject constructor(
 
 
 
+    /** Moves the played playlist, album or artist to the top of "Your Library". */
+    private fun recordLibraryPlay(songs: List<Song>, queueName: String, playlistId: String?) {
+        if (isRadioTag(playlistId)) return
+        val likedQueueNames = setOf(
+            context.getString(R.string.queue_name_liked_songs),
+            context.getString(R.string.queue_name_liked_songs_shuffled)
+        )
+        val key = resolvePlayedLibraryKey(queueName, playlistId, songs, likedQueueNames) ?: return
+        viewModelScope.launch { libraryHistoryRepository.recordPlayed(key) }
+    }
+
     private suspend fun internalPlaySongs(songsToPlay: List<Song>, startSong: Song, queueName: String = "None", playlistId: String? = null) {
         if (songsToPlay.isEmpty()) {
             clearPreparingSongIfMatching()
@@ -3131,6 +3146,7 @@ class PlayerViewModel @Inject constructor(
         if (playlistId != null && !isRadioTag(playlistId) && queueName != "None") {
             appShortcutManager.updateLastPlaylistShortcut(playlistId, queueName)
         }
+        recordLibraryPlay(songsToPlay, queueName, playlistId)
 
         beginPreparingSong(effectiveStartSong)
         _playerUiState.update {

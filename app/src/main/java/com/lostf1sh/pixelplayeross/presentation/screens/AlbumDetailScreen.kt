@@ -98,6 +98,8 @@ import androidx.navigation.NavController
 import coil.compose.AsyncImagePainter
 import coil.size.Size
 import com.lostf1sh.pixelplayeross.R
+import com.lostf1sh.pixelplayeross.presentation.components.SaveToLibraryButton
+import com.lostf1sh.pixelplayeross.presentation.library.LibraryKeys
 import com.lostf1sh.pixelplayeross.data.model.Album
 import com.lostf1sh.pixelplayeross.data.offline.CloudOfflineRepository
 import com.lostf1sh.pixelplayeross.presentation.components.CollapsibleCommonTopBar
@@ -258,7 +260,7 @@ fun AlbumDetailScreen(
                 }
                 val onHeroPlay: () -> Unit = {
                     if (heroPlayState == HeroPlayState.Idle) {
-                        songs.firstOrNull()?.let { first -> playerViewModel.showAndPlaySong(first, songs) }
+                        songs.firstOrNull()?.let { first -> playerViewModel.showAndPlaySong(first, songs, album.title) }
                     } else {
                         playerViewModel.playPause()
                     }
@@ -322,7 +324,7 @@ fun AlbumDetailScreen(
                     album.year.takeIf { it > 0 }?.toString()
                 ).joinToString(" · ").ifBlank { null }
                 // Drawn by the floating layer, with a same-sized placeholder in the list.
-                val heroChip: @Composable () -> Unit = {
+                val heroChip: @Composable () -> Unit = { Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     val artistName = album.albumArtist?.takeIf { it.isNotBlank() } ?: album.artist
                     DetailHeroArtistChip(
                         name = artistName,
@@ -336,7 +338,12 @@ fun AlbumDetailScreen(
                             }
                         }
                     )
-                }
+                    SaveToLibraryButton(
+                        libraryKey = LibraryKeys.album(album.id),
+                        addLabelRes = R.string.my_library_like_album,
+                        addedLabelRes = R.string.my_library_liked_album
+                    )
+                } }
                 val showDownloadAction = cloudSongs.isNotEmpty()
                 val heroDock = rememberDetailHeroDock(
                     heroTopPx = {
@@ -527,7 +534,7 @@ fun AlbumDetailScreen(
                                         playerViewModel.selectSongForInfo(song)
                                         showSongInfoBottomSheet = true
                                     },
-                                    onClick = { playerViewModel.showAndPlaySong(song, songs) }
+                                    onClick = { playerViewModel.showAndPlaySong(song, songs, album.title) }
                                 )
                             }
                         }
@@ -578,7 +585,7 @@ fun AlbumDetailScreen(
                             onPlayClick = {
                                 if (songs.isNotEmpty()) {
                                     val randomSong = songs.random()
-                                    playerViewModel.showAndPlaySong(randomSong, songs)
+                                    playerViewModel.showAndPlaySong(randomSong, songs, album.title)
                                 }
                             }
                         )

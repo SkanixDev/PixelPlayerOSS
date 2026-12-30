@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="my_library_title">Ma bibliothèque</string>
+    <string name="my_library_search_hint">Rechercher dans la bibliothèque</string>
+    <string name="my_library_create_playlist">Créer une playlist</string>
+    <string name="my_library_more">Plus d’options</string>
+    <string name="my_library_clear_filter">Retirer le filtre</string>
+    <string name="my_library_sort_recents">Écoutés récemment</string>
+    <string name="my_library_sort_name">Ordre alphabétique</string>
+    <string name="my_library_manage_playlists">Gérer les playlists</string>
+    <string name="my_library_bookmarks">Marque-pages audio</string>
+    <string name="my_library_pin">Épingler</string>
+    <string name="my_library_unpin">Désépingler</string>
+    <string name="my_library_pinned">Épinglé</string>
+    <string name="my_library_type_playlist">Playlist</string>
+    <string name="my_library_type_album">Album</string>
+    <string name="my_library_type_artist">Artiste</string>
+    <string name="my_library_like_album">J’aime</string>
+    <string name="my_library_liked_album">Aimé</string>
+    <string name="my_library_follow_artist">Suivre</string>
+    <string name="my_library_following_artist">Suivi</string>
+    <string name="my_library_empty_albums">Les albums que tu aimes apparaissent ici. Touche « J’aime » sur la page d’un album.</string>
+    <string name="my_library_empty_artists">Les artistes que tu suis apparaissent ici. Touche « Suivre » sur la page d’un artiste.</string>
+    <plurals name="my_library_song_count">
+        <item quantity="one">%d titre</item>
+        <item quantity="other">%d titres</item>
+    </plurals>
+</resources>

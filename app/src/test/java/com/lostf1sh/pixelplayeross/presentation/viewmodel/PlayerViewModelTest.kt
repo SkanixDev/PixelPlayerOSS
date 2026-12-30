@@ -260,7 +260,8 @@ class PlayerViewModelTest {
             mockMediaControllerFactory,
             testDispatchers,
             mockk(relaxed = true),
-            RadioRequests()
+            RadioRequests(),
+            mockk(relaxed = true)
         )
     }
 

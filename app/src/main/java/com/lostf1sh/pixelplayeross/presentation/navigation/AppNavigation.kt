@@ -51,6 +51,7 @@ import com.lostf1sh.pixelplayeross.presentation.screens.LyricsSettingsScreen
 import com.lostf1sh.pixelplayeross.presentation.screens.GenreDetailScreen
 import com.lostf1sh.pixelplayeross.presentation.screens.HomeScreen
 import com.lostf1sh.pixelplayeross.presentation.screens.LibraryScreen
+import com.lostf1sh.pixelplayeross.presentation.screens.MyLibraryScreen
 import com.lostf1sh.pixelplayeross.presentation.screens.MashupScreen
 import com.lostf1sh.pixelplayeross.presentation.screens.NavBarCornerRadiusScreen
 import com.lostf1sh.pixelplayeross.presentation.screens.PaletteStyleSettingsScreen
@@ -221,7 +222,22 @@ fun AppNavigation(
                 },
             ) {
                 ScreenWrapper(navController = navController, playerViewModel = playerViewModel) {
-                    LibraryScreen(navController = navController, playerViewModel = playerViewModel)
+                    MyLibraryScreen(navController = navController, playerViewModel = playerViewModel)
+                }
+            }
+            composable(
+                Screen.LibraryBrowse.route,
+                enterTransition = { enterTransition() },
+                exitTransition = { exitTransition() },
+                popEnterTransition = { popEnterTransition() },
+                popExitTransition = { popExitTransition() },
+            ) { backStackEntry ->
+                ScreenWrapper(navController = navController, playerViewModel = playerViewModel) {
+                    LibraryScreen(
+                        navController = navController,
+                        initialTabKey = backStackEntry.arguments?.getString("tabKey"),
+                        playerViewModel = playerViewModel
+                    )
                 }
             }
             composable(

@@ -117,6 +117,8 @@ import coil.size.Size
 import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
 import androidx.compose.ui.res.stringResource
 import com.lostf1sh.pixelplayeross.R
+import com.lostf1sh.pixelplayeross.presentation.components.SaveToLibraryButton
+import com.lostf1sh.pixelplayeross.presentation.library.LibraryKeys
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.ImmutableList
@@ -350,7 +352,7 @@ fun ArtistDetailScreen(
                     }
                     val onHeroPlay: () -> Unit = {
                         if (heroPlayState == HeroPlayState.Idle) {
-                            songs.firstOrNull()?.let { first -> playerViewModel.showAndPlaySong(first, songs) }
+                            songs.firstOrNull()?.let { first -> playerViewModel.showAndPlaySong(first, songs, artist.name) }
                         } else {
                             playerViewModel.playPause()
                         }
@@ -436,6 +438,7 @@ fun ArtistDetailScreen(
                         item(key = "artist_hero", contentType = "artist_hero") {
                             MediaDetailHero(
                                 title = artist.name,
+                                chip = { ArtistFollowButton(artist.id) },
                                 // Song count and total length live in the summary above the list.
                                 metaLine = albumCountLabel.takeIf { albumCount > 0 },
                                 onShuffle = onHeroShuffle,
@@ -493,7 +496,7 @@ fun ArtistDetailScreen(
                                     },
                                     onPlayAlbum = {
                                         section.songs.firstOrNull()?.let { firstSong ->
-                                            playerViewModel.showAndPlaySong(firstSong, section.songs)
+                                            playerViewModel.showAndPlaySong(firstSong, section.songs, artist.name)
                                         }
                                     }
                                 )
@@ -538,7 +541,7 @@ fun ArtistDetailScreen(
                                         isCurrentSong = stablePlayerState.currentSong?.id == song.id,
                                         isPlaying = stablePlayerState.isPlaying,
                                         onSongClick = {
-                                            playerViewModel.showAndPlaySong(song, section.songs)
+                                            playerViewModel.showAndPlaySong(song, section.songs, artist.name)
                                         },
                                         onMoreOptionsClick = {
                                             playerViewModel.selectSongForInfo(song)
@@ -617,7 +620,8 @@ fun ArtistDetailScreen(
                         menuActions = artistMenuActions,
                         playState = heroPlayState,
                         enabled = songs.isNotEmpty(),
-                        metaLine = albumCountLabel.takeIf { albumCount > 0 }
+                        metaLine = albumCountLabel.takeIf { albumCount > 0 },
+                        chip = { ArtistFollowButton(artist.id) }
                     )
                 }
             }
@@ -1397,4 +1401,13 @@ private fun artistImageMenuActions(
             persistentListOf(changePhotoAction)
         }
     }
+}
+
+@Composable
+private fun ArtistFollowButton(artistId: Long) {
+    SaveToLibraryButton(
+        libraryKey = LibraryKeys.artist(artistId),
+        addLabelRes = R.string.my_library_follow_artist,
+        addedLabelRes = R.string.my_library_following_artist
+    )
 }

@@ -9,6 +9,9 @@ sealed class Screen(val route: String) {
     object Home : Screen("home")
     object Search : Screen("search")
     object Library : Screen("library")
+    object LibraryBrowse : Screen("library_browse/{tabKey}") {
+        fun createRoute(tabKey: String) = "library_browse/$tabKey"
+    }
     object Settings : Screen("settings")
     object Accounts : Screen("settings_accounts?highlightKey={highlightKey}") {
         fun createRoute(highlightKey: String? = null) =

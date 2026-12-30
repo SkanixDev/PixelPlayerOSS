@@ -348,6 +348,7 @@ private fun PlayerUiState.toLibraryScreenProjection(): LibraryScreenPlayerProjec
 @Composable
 fun LibraryScreen(
     navController: NavController,
+    initialTabKey: String? = null,
     playerViewModel: PlayerViewModel = sharedPlayerViewModel(),
     playlistViewModel: PlaylistViewModel = hiltViewModel(),
     libraryViewModel: LibraryViewModel = hiltViewModel(),
@@ -376,7 +377,9 @@ fun LibraryScreen(
     val libraryNavigationMode by playerViewModel.libraryNavigationMode.collectAsStateWithLifecycle()
     val isCompactNavigation = libraryNavigationMode == LibraryNavigationMode.COMPACT_PILL
     val tabCount = tabTitles.size.coerceAtLeast(1)
-    val normalizedLastTabIndex = positiveMod(lastTabIndex, tabCount)
+    // Opened from "Your Library" on one tab; otherwise resumes where the user left off.
+    val normalizedLastTabIndex = tabTitles.indexOf(initialTabKey).takeIf { it >= 0 }
+        ?: positiveMod(lastTabIndex, tabCount)
     val compactInitialPage = remember(tabCount, normalizedLastTabIndex) {
         infinitePagerInitialPage(tabCount, normalizedLastTabIndex)
     }

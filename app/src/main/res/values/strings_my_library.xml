@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="my_library_title">Your Library</string>
+    <string name="my_library_search_hint">Search your library</string>
+    <string name="my_library_create_playlist">Create playlist</string>
+    <string name="my_library_more">More options</string>
+    <string name="my_library_clear_filter">Clear filter</string>
+    <string name="my_library_sort_recents">Recently played</string>
+    <string name="my_library_sort_name">Alphabetical</string>
+    <string name="my_library_manage_playlists">Manage playlists</string>
+    <string name="my_library_bookmarks">Audio bookmarks</string>
+    <string name="my_library_pin">Pin</string>
+    <string name="my_library_unpin">Unpin</string>
+    <string name="my_library_pinned">Pinned</string>
+    <string name="my_library_type_playlist">Playlist</string>
+    <string name="my_library_type_album">Album</string>
+    <string name="my_library_type_artist">Artist</string>
+    <string name="my_library_like_album">Like</string>
+    <string name="my_library_liked_album">Liked</string>
+    <string name="my_library_follow_artist">Follow</string>
+    <string name="my_library_following_artist">Following</string>
+    <string name="my_library_empty_albums">Albums you like show up here. Tap “Like” on an album page.</string>
+    <string name="my_library_empty_artists">Artists you follow show up here. Tap “Follow” on an artist page.</string>
+    <plurals name="my_library_song_count">
+        <item quantity="one">%d song</item>
+        <item quantity="other">%d songs</item>
+    </plurals>
+</resources>
