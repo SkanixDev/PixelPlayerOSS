@@ -74,7 +74,8 @@ class NavidromeDashboardViewModel @Inject constructor(
         val lastSync = repository.lastFullSyncTime
         val currentTime = System.currentTimeMillis()
         if (currentTime - lastSync > NavidromeRepository.SYNC_THRESHOLD_MS) {
-            syncAllPlaylistsAndSongs()
+            // Automatic: leaves an already queued sync alone.
+            enqueueSyncAll(ExistingWorkPolicy.KEEP)
         }
     }
 
@@ -111,10 +112,16 @@ class NavidromeDashboardViewModel @Inject constructor(
         }
     }
 
-    fun syncAllPlaylistsAndSongs() {
+    /**
+     * The sync button. An interrupted sync waits in the queue with a backoff that reaches hours,
+     * so it is replaced to start now. The button is disabled while a sync runs.
+     */
+    fun syncAllPlaylistsAndSongs() = enqueueSyncAll(ExistingWorkPolicy.REPLACE)
+
+    private fun enqueueSyncAll(policy: ExistingWorkPolicy) {
         workManager.enqueueUniqueWork(
             WORK_NAME_SYNC_ALL,
-            ExistingWorkPolicy.KEEP,
+            policy,
             NavidromeSyncWorker.startAllSync()
         )
     }

@@ -414,6 +414,30 @@ class NavidromeApiService @Inject constructor(
     }
 
     /**
+     * One page of the whole song library, through search3 with an empty query. Navidrome lists
+     * every song that way; some Subsonic servers return nothing.
+     */
+    suspend fun getSongPage(
+        size: Int,
+        offset: Int,
+        musicFolderId: String? = null
+    ): Result<List<JSONObject>> {
+        val params = mutableMapOf(
+            "query" to "",
+            "artistCount" to "0",
+            "albumCount" to "0",
+            "songCount" to size.toString(),
+            "songOffset" to offset.toString()
+        )
+        musicFolderId?.let { params["musicFolderId"] = it }
+
+        return requestAndParse("search3", params).map { response ->
+            val songs = response.optJSONObject("searchResult3")?.optJSONArray("song")
+            (0 until (songs?.length() ?: 0)).mapNotNull { songs?.optJSONObject(it) }
+        }
+    }
+
+    /**
      * Search for songs only.
      */
     suspend fun searchSongs(query: String, count: Int = 30): Result<List<JSONObject>> {

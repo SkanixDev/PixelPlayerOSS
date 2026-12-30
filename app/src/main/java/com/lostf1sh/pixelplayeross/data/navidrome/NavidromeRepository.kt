@@ -97,6 +97,9 @@ class NavidromeRepository @Inject constructor(
         private const val REMOTE_ARTIST_ALBUM_LIMIT = 30
         private const val REMOTE_ARTIST_CONCURRENT_ALBUMS = 4
         const val LIBRARY_PLAYLIST_ID = "__library__"
+        private const val LIBRARY_PAGE_SIZE = 500
+        private const val LIBRARY_CONCURRENT_ALBUMS = 5
+        private const val LIBRARY_PROGRESS_HALFWAY = 5_000f
 
         /**
          * The server id of an app playlist that mirrors a real server playlist, or null. The
@@ -441,9 +444,6 @@ class NavidromeRepository @Inject constructor(
         return withContext(Dispatchers.IO) {
             try {
                 Timber.d("$TAG: Syncing library songs from server")
-                val allSongs = mutableListOf<NavidromeSong>()
-                val pageSize = 500
-                
                 onProgress?.invoke(0.1f, context.getString(R.string.dash_status_fetching_albums))
                 val musicFolders = getMusicFolders().getOrElse { error ->
                     Timber.w(error, "$TAG: Failed to load music folders; falling back to all-library sync")
@@ -463,60 +463,10 @@ class NavidromeRepository @Inject constructor(
                     emptySet()
                 }
 
-                val fetchedAlbums = if (folderFilterIds.isEmpty()) {
-                    fetchAllAlbums(pageSize).getOrElse { error ->
-                        Timber.w(error, "$TAG: Album fetch failed, keeping cached library")
+                val allSongs = fetchSongsByPage(folderFilterIds, onProgress)
+                    ?: fetchSongsByAlbum(folderFilterIds, onProgress).getOrElse { error ->
                         return@withContext Result.failure(error)
                     }
-                } else {
-                    val albums = mutableListOf<JSONObject>()
-                    for (folderId in folderFilterIds) {
-                        albums += fetchAllAlbums(pageSize, musicFolderId = folderId)
-                            .getOrElse { error ->
-                                Timber.w(error, "$TAG: Album fetch failed for folder $folderId, keeping cached library")
-                                return@withContext Result.failure(error)
-                            }
-                    }
-                    albums
-                }
-
-                val totalAlbums = fetchedAlbums.size
-                val concurrencyLimit = 5
-                val semaphore = Semaphore(concurrencyLimit)
-                val processedCount = AtomicInteger(0)
-
-                val albumSongLists = coroutineScope {
-                    fetchedAlbums.map { albumJson ->
-                        async {
-                            semaphore.withPermit {
-                                val albumId = albumJson.optString("id", "")
-                                val albumTitle = albumJson.optString("title", "Unknown Album")
-                                if (albumId.isBlank()) return@withPermit emptyList()
-
-                                val songsResult = api.getAlbum(albumId)
-                                val currentProcessed = processedCount.incrementAndGet()
-                                
-                                val progress = 0.1f + (currentProcessed.toFloat() / totalAlbums.coerceAtLeast(1) * 0.8f)
-                                onProgress?.invoke(
-                                    progress, 
-                                    context.getString(R.string.dash_status_fetching_songs_from_format, albumTitle)
-                                )
-
-                                songsResult.fold(
-                                    onSuccess = { songJsons ->
-                                        NavidromeResponseParser.parseSongs(songJsons)
-                                    },
-                                    onFailure = {
-                                        Timber.w(it, "$TAG: Failed to fetch songs for album $albumId")
-                                        emptyList()
-                                    }
-                                )
-                            }
-                        }
-                    }.awaitAll()
-                }
-
-                allSongs.addAll(albumSongLists.flatten())
 
                 if (allSongs.isEmpty()) {
                     Timber.d("$TAG: No library songs found on server")
@@ -536,7 +486,7 @@ class NavidromeRepository @Inject constructor(
 
                 dao.replaceLibrarySongs(entities)
 
-                Timber.d("$TAG: Synced ${entities.size} library songs from ${fetchedAlbums.size} albums")
+                Timber.d("$TAG: Synced ${entities.size} library songs")
                 onProgress?.invoke(1f, context.getString(R.string.dash_status_library_sync_complete))
                 Result.success(entities.size)
             } catch (e: Exception) {
@@ -545,6 +495,96 @@ class NavidromeRepository @Inject constructor(
                 Result.failure(e)
             }
         }
+    }
+
+    /**
+     * Every song of the library, [LIBRARY_PAGE_SIZE] per request. Null when the server cannot list
+     * songs this way (error, nothing returned, offset ignored), so the caller goes album by album.
+     */
+    private suspend fun fetchSongsByPage(
+        folderIds: Set<String>,
+        onProgress: ((Float, String) -> Unit)?
+    ): List<NavidromeSong>? {
+        val songs = mutableListOf<NavidromeSong>()
+        val folders: Collection<String?> = folderIds.ifEmpty { listOf(null) }
+        var fetched = 0
+
+        for (folderId in folders) {
+            val seenIds = HashSet<String>()
+            var offset = 0
+            // Only an empty page ends the list: a server may cap pages below the requested size.
+            while (true) {
+                val page = api.getSongPage(LIBRARY_PAGE_SIZE, offset, folderId).getOrElse { error ->
+                    Timber.w(error, "$TAG: Song page failed at offset $offset, syncing by album")
+                    return null
+                }
+                if (page.isEmpty()) break
+
+                var hasNewSong = false
+                page.forEach { if (seenIds.add(it.optString("id"))) hasNewSong = true }
+                if (!hasNewSong) return null
+
+                songs += NavidromeResponseParser.parseSongs(page)
+                offset += page.size
+                fetched += page.size
+                // The total is unknown, so the bar only approaches the end.
+                onProgress?.invoke(
+                    0.1f + 0.8f * fetched / (fetched + LIBRARY_PROGRESS_HALFWAY),
+                    context.getString(R.string.dash_status_fetched_songs_format, fetched)
+                )
+            }
+        }
+
+        return songs.ifEmpty { null }
+    }
+
+    /** Every song of the library, one request per album. */
+    private suspend fun fetchSongsByAlbum(
+        folderIds: Set<String>,
+        onProgress: ((Float, String) -> Unit)?
+    ): Result<List<NavidromeSong>> {
+        val albums = mutableListOf<JSONObject>()
+        for (folderId in folderIds.ifEmpty { listOf(null) }) {
+            albums += fetchAllAlbums(LIBRARY_PAGE_SIZE, musicFolderId = folderId).getOrElse { error ->
+                Timber.w(error, "$TAG: Album fetch failed, keeping cached library")
+                return Result.failure(error)
+            }
+        }
+
+        val totalAlbums = albums.size
+        val semaphore = Semaphore(LIBRARY_CONCURRENT_ALBUMS)
+        val processedCount = AtomicInteger(0)
+
+        val albumSongLists = coroutineScope {
+            albums.map { albumJson ->
+                async {
+                    semaphore.withPermit {
+                        val albumId = albumJson.optString("id", "")
+                        val albumTitle = albumJson.optString("title", "Unknown Album")
+                        if (albumId.isBlank()) return@withPermit emptyList()
+
+                        val songsResult = api.getAlbum(albumId)
+                        val currentProcessed = processedCount.incrementAndGet()
+
+                        val progress = 0.1f + (currentProcessed.toFloat() / totalAlbums.coerceAtLeast(1) * 0.8f)
+                        onProgress?.invoke(
+                            progress,
+                            context.getString(R.string.dash_status_fetching_songs_from_format, albumTitle)
+                        )
+
+                        songsResult.fold(
+                            onSuccess = { songJsons -> NavidromeResponseParser.parseSongs(songJsons) },
+                            onFailure = {
+                                Timber.w(it, "$TAG: Failed to fetch songs for album $albumId")
+                                emptyList()
+                            }
+                        )
+                    }
+                }
+            }.awaitAll()
+        }
+
+        return Result.success(albumSongLists.flatten())
     }
 
     /**

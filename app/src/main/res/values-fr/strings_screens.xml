@@ -149,6 +149,7 @@
     <string name="dash_status_fetching_albums">Récupération de la liste des albums…</string>
     <string name="dash_status_fetching_playlists">Récupération des listes de lecture…</string>
     <string name="dash_status_fetching_songs_from_format">Récupération des chansons de %1$s…</string>
+    <string name="dash_status_fetched_songs_format">%1$d chansons récupérées…</string>
     <string name="dash_status_library_sync_complete">Synchronisation de la bibliothèque terminée</string>
     <string name="dash_status_no_songs_found">Aucune chanson trouvée dans la bibliothèque</string>
     <string name="dash_status_saving_songs_format">Enregistrement de %1$d chansons dans la base de données…</string>
